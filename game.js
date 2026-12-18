@@ -1546,13 +1546,13 @@ function tiltLoop(now) {
   if (reduceMotion.matches) tx = ty = 0;
   tilt.x += (tx - tilt.x) * 0.08; tilt.y += (ty - tilt.y) * 0.08;
   const s = cardTilt.style;
-  s.setProperty('--rx', (-tilt.y * 9).toFixed(2) + 'deg');
-  s.setProperty('--ry', (tilt.x * 13).toFixed(2) + 'deg');
+  s.setProperty('--rx', (-tilt.y * 10).toFixed(2) + 'deg');
+  s.setProperty('--ry', (tilt.x * 14).toFixed(2) + 'deg');
   s.setProperty('--shine', (50 - tilt.x * 45 - tilt.y * 15).toFixed(1) + '%');
   s.setProperty('--glare-x', (50 + tilt.x * 40).toFixed(1) + '%');
   s.setProperty('--glare-y', (50 + tilt.y * 40).toFixed(1) + '%');
-  s.setProperty('--shadow-x', (-tilt.x * 18).toFixed(1) + 'px');
-  s.setProperty('--shadow-y', (24 - tilt.y * 12).toFixed(1) + 'px');
+  s.setProperty('--shadow-x', (-tilt.x * 28).toFixed(1) + 'px');
+  s.setProperty('--shadow-y', (24 - tilt.y * 18).toFixed(1) + 'px');
   tilt.raf = requestAnimationFrame(tiltLoop);
 }
 
