@@ -22,6 +22,8 @@ It works with GitHub Pages too: turn on Pages for the `main` branch, root folder
 | Start / confirm | Space or Enter |
 | Pause | P or Esc |
 | Mute | M |
+| Open the Christmas card (home screen) | C, or hit the envelope link |
+| Close the card | Esc, the X button, or click outside it |
 
 Your best score is kept in the browser's `localStorage`.
 
@@ -31,6 +33,7 @@ Your best score is kept in the browser's `localStorage`.
 - `game.js`: all game code
 - `sprites/`: the 23×28 character sprites (PNG)
 - `fonts/`: Press Start 2P (WOFF2), used for headings
+- `images/christmas-card.png`: the Christmas card shown from the home screen
 
 ## Credits
 

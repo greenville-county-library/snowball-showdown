@@ -498,6 +498,8 @@ const SFX = {
   count() { tone(440, null, 0.12, 'square', 0.05); },
   pop(i) { tone(523 * Math.pow(1.26, i), 784 * Math.pow(1.26, i), 0.07, 'square', 0.035); },
   start() { tone(988, null, 0.07, 'square', 0.05); tone(1319, null, 0.16, 'square', 0.05, 0.07); },
+  card() { [1568, 1319, 1760, 2093, 2637].forEach((f, i) => tone(f, null, 0.18, 'triangle', 0.045, i * 0.07)); noise(0.6, 9000, 3000, 0.04, 'highpass'); },
+  cardClose() { tone(1047, 523, 0.18, 'triangle', 0.05); },
   ding() { if (!AC || muted) return; tone(1760, null, 1.1, 'sine', 0.09); tone(2637, null, 0.7, 'sine', 0.035); tone(3520, null, 0.3, 'sine', 0.02); },
   jingle2() { for (let i = 0; i < 6; i++) tone(2000 + Math.random() * 1400, null, 0.12, 'triangle', 0.03, i * 0.05); },
   crack() { noise(0.09, 6000, 2500, 0.25, 'highpass'); tone(2800, 900, 0.08, 'square', 0.03); tone(440, null, 0.14, 'square', 0.04, 0.16); tone(311, null, 0.22, 'square', 0.04, 0.31); },
@@ -1122,6 +1124,8 @@ function drawTitle(g) {
   R(g, b.x + 1, b.y + b.h - 3, b.w - 2, 2, hov ? '#c42536' : '#9e1c2b');
   big(g, 'START', W / 2, b.y + 3, '#ffffff', 16, 'center');
   drawButton(g, BTN_HOWTO_TITLE, 'HOW TO PLAY', C.harbor, '#2fa3e3', C.harborD);
+  drawCardLink(g, f >= 1);
+  g.globalAlpha = 1 - f; drawGreeting(g);
   g.globalAlpha = 1;
 }
 const BTN = { x: 62, y: 157, w: 104, h: 13 };
@@ -1292,8 +1296,6 @@ function buildCover() {
     R(g, x, top, 1, H - top, C.snow); R(g, x, top + 2 + ((x * 7) % 4), 1, 1, C.snow2);
   }
   // side scenery
-  // footer
-  small(g, 'MERRY CHRISTMAS FROM YOUR GCLS IT UNIT', W / 2, 170, C.red, 'center');
   COVER = c;
 }
 const coverHits = [];
@@ -1339,7 +1341,9 @@ function drawSplash(g) {
   drawFrontProps(g, CP); drawHat(g, CP);
   drawCoverTeam(g, false);
   drawPlayButton(g, true);
+  drawGreeting(g);
 }
+function drawGreeting(g) { small(g, 'MERRY CHRISTMAS FROM YOUR GCLS IT UNIT', W / 2, 170, C.red, 'center'); }
 function drawPlayButton(g, interactive) {
   const { x: cx, y: cy, r } = PLAY_BTN;
   disc(g, cx + 2, cy + 3, r + 2, 'rgba(0,0,0,0.45)');
@@ -1449,6 +1453,7 @@ function titleLand(b) {
   }
   if (inRect(x, y, START_BTN)) { SFX.start(); transitionTo(startGame, 1100); }
   else if (inRect(x, y, BTN_HOWTO_TITLE)) openHowto('title');
+  else if (inRect(x, y, CARD_LINK)) openCard();
   else if (!hitCoverTeam(x, y)) hitProp(CP, x, y);
 }
 function drawThrowFx(g) {
@@ -1469,6 +1474,109 @@ function goHome() {
   actives = []; balls = [];
   state = 'title';
   musicStart('title');
+}
+
+
+/* ---------- christmas card: footer link on the title screen opens a tilting card ---------- */
+const CARD_LABEL = 'OPEN YOUR CHRISTMAS CARD';
+const CARD_LINK = (() => { const w = smallImg(CARD_LABEL, '#fff').width + 13; return { x: Math.round(W / 2 - w / 2) - 2, y: 165, w: w + 4, h: 13 }; })();
+function drawCardLink(g, interactive) {
+  const b = CARD_LINK, hov = interactive && mouse.on && inRect(mouse.x, mouse.y, b);
+  if (hov) frameHover = b;
+  const ex = b.x + 2, ey = b.y + 4 + (hov ? 0 : Math.round(Math.sin(T / 320))), col = hov ? C.yellow : C.red;
+  // envelope, 10x7
+  R(g, ex - 1, ey - 1, 12, 9, C.outline);
+  R(g, ex, ey, 10, 7, hov ? '#ffffff' : C.snow);
+  for (let i = 0; i < 5; i++) { R(g, ex + i, ey + i, 1, 1, C.red); R(g, ex + 9 - i, ey + i, 1, 1, C.red); }
+  R(g, ex + 4, ey + 4, 2, 2, hov ? C.yellow : C.red);
+  const tx = ex + 13;
+  small(g, CARD_LABEL, tx, b.y + 5, col);
+  if (hov) R(g, tx, b.y + 11, b.x + b.w - tx - 2, 1, col);
+  else if (Math.floor(T / 140) % 14 === 0) R(g, ex + 10, ey - 2, 1, 1, '#ffffff'); // twinkle
+}
+
+let cardOpen = false, cardClosing = false;
+const cardEl = document.getElementById('card');
+const cardFly = cardEl.querySelector('.card-fly');
+const cardTilt = cardEl.querySelector('.card-tilt');
+const cardCloseBtn = cardEl.querySelector('.card-close');
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const tilt = { x: 0, y: 0, tx: 0, ty: 0, lastMove: -1e9, raf: 0 };
+
+function openCard() {
+  if (cardOpen || TR) return;
+  cardOpen = true; cardClosing = false; mouse.on = false;
+  cardEl.hidden = false;
+  cardEl.classList.remove('closing');
+  void cardEl.offsetWidth; // restart the fly-in animation
+  cardEl.classList.add('open');
+  SFX.card();
+  tilt.x = tilt.y = tilt.tx = tilt.ty = 0; tilt.lastMove = -1e9;
+  cancelAnimationFrame(tilt.raf); tilt.raf = requestAnimationFrame(tiltLoop);
+  if (!reduceMotion.matches) sparkleTrail();
+  setTimeout(() => cardOpen && !cardClosing && cardCloseBtn.focus({ preventScroll: true }), 400);
+}
+function closeCard() {
+  if (!cardOpen || cardClosing) return;
+  cardClosing = true;
+  SFX.cardClose();
+  cardEl.classList.remove('open'); cardEl.classList.add('closing');
+  setTimeout(() => {
+    cardEl.hidden = true; cardEl.classList.remove('closing');
+    cardOpen = false; cardClosing = false;
+    cancelAnimationFrame(tilt.raf);
+  }, reduceMotion.matches ? 150 : 420);
+}
+cardCloseBtn.addEventListener('click', closeCard);
+cardEl.addEventListener('pointerdown', e => { if (!e.target.closest('.card-tilt, .card-close')) closeCard(); });
+cardEl.addEventListener('pointermove', e => {
+  const r = cardFly.getBoundingClientRect();
+  tilt.tx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / (r.width / 2)));
+  tilt.ty = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / (r.height / 2)));
+  tilt.lastMove = performance.now();
+});
+cardEl.addEventListener('pointerleave', () => { tilt.tx = tilt.ty = 0; });
+// keep Tab focus inside the open card
+cardEl.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); cardCloseBtn.focus(); } });
+
+function tiltLoop(now) {
+  if (!cardOpen) return;
+  let tx = tilt.tx, ty = tilt.ty;
+  if (now - tilt.lastMove > 2500) { tx = Math.sin(now / 1700) * 0.45; ty = Math.sin(now / 2300) * 0.3; } // idle sway (touch screens too)
+  if (reduceMotion.matches) tx = ty = 0;
+  tilt.x += (tx - tilt.x) * 0.08; tilt.y += (ty - tilt.y) * 0.08;
+  const s = cardTilt.style;
+  s.setProperty('--rx', (-tilt.y * 9).toFixed(2) + 'deg');
+  s.setProperty('--ry', (tilt.x * 13).toFixed(2) + 'deg');
+  s.setProperty('--shine', (50 - tilt.x * 45 - tilt.y * 15).toFixed(1) + '%');
+  s.setProperty('--glare-x', (50 + tilt.x * 40).toFixed(1) + '%');
+  s.setProperty('--glare-y', (50 + tilt.y * 40).toFixed(1) + '%');
+  s.setProperty('--shadow-x', (-tilt.x * 18).toFixed(1) + 'px');
+  s.setProperty('--shadow-y', (24 - tilt.y * 12).toFixed(1) + 'px');
+  tilt.raf = requestAnimationFrame(tiltLoop);
+}
+
+// a trail of pixel sparkles that follows the card while it flies in
+function sparkleTrail() {
+  const cols = [C.yellow, '#ffffff', C.green, C.lred, C.blue], t0 = performance.now();
+  const step = now => {
+    if (!cardOpen || now - t0 > 1000) return;
+    const r = cardFly.getBoundingClientRect();
+    for (let i = 0; i < 3; i++) {
+      const sp = document.createElement('i');
+      sp.className = 'sparkle';
+      sp.style.left = (r.left + Math.random() * r.width) + 'px';
+      sp.style.top = (r.top + Math.random() * r.height) + 'px';
+      sp.style.background = sp.style.color = pick(cols);
+      sp.style.setProperty('--dx', rand(-40, 40).toFixed(0) + 'px');
+      sp.style.setProperty('--dy', rand(10, 70).toFixed(0) + 'px');
+      sp.style.setProperty('--sz', (2 + (Math.random() * 3 | 0)) * 2 + 'px');
+      cardEl.appendChild(sp);
+      sp.addEventListener('animationend', () => sp.remove());
+    }
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 
 /* ---------- input ---------- */
@@ -1507,6 +1615,7 @@ cv.addEventListener('pointermove', e => { const p = toGame(e); mouse.x = p.x; mo
 cv.addEventListener('pointerleave', () => { mouse.on = false; });
 cv.addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keydown', e => {
+  if (cardOpen) { if (e.key === 'Escape') { e.preventDefault(); closeCard(); } return; }
   if (e.key === 'm' || e.key === 'M') { toggleMute(); return; }
   if (TR) return;
   if (howto) {
@@ -1520,6 +1629,7 @@ addEventListener('keydown', e => {
     if (state === 'play') { setPaused(!paused); return; }
     if (state === 'over' && overT > 700 && e.key === 'Escape') { transitionTo(goHome); return; }
   }
+  if ((e.key === 'c' || e.key === 'C') && state === 'title' && !howto) { audio(); openCard(); return; }
   if (e.key === ' ' || e.key === 'Enter') {
     e.preventDefault(); audio();
     if (state === 'play' && paused) { setPaused(false); return; }
