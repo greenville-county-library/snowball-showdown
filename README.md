@@ -1,0 +1,35 @@
+# Snowball Showdown
+
+A pixel-art holiday snowball game from the GCLS IT Unit. It runs in the browser with no build step and no dependencies.
+
+## Play
+
+Open `index.html` in a browser, or serve the folder with any static file server:
+
+```sh
+npx serve .
+# or
+python -m http.server
+```
+
+It works with GitHub Pages too: turn on Pages for the `main` branch, root folder.
+
+## Controls
+
+| Action | Input |
+| --- | --- |
+| Aim / throw | Mouse or touch |
+| Start / confirm | Space or Enter |
+| Pause | P or Esc |
+| Mute | M |
+
+Your best score is kept in the browser's `localStorage`.
+
+## Files
+
+- `index.html`: page shell and canvas
+- `game.js`: all game code, plus the sprites and font embedded as base64
+
+## Credits
+
+Headings use the [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) font by CodeMan38, under the SIL Open Font License 1.1.
