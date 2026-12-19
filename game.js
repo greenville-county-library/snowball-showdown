@@ -17,7 +17,7 @@ const SPRITES = [
 
 const W = 320, H = 180;
 const cv = document.getElementById('c');
-const ctx = cv.getContext('2d');
+const ctx = cv.getContext('2d', { alpha: false }); // every frame paints the full background
 cv.width = W; cv.height = H;
 ctx.imageSmoothingEnabled = false;
 
@@ -42,11 +42,24 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const pick = arr => arr[(Math.random() * arr.length) | 0];
 function mk(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; return [c, g]; }
 function R(g, x, y, w, h, col) { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), w, h); }
+// each radius/colour is drawn pixel by pixel once, then reused as an image
+const discCache = new Map();
 function disc(g, cx, cy, r, col) {
-  g.fillStyle = col;
-  const rr = r * r + r * 0.8;
-  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= rr) g.fillRect(cx + dx, cy + dy, 1, 1);
+  if (r < 0) return;
+  const key = r + '|' + col;
+  let c = discCache.get(key);
+  if (!c) {
+    let dg; [c, dg] = mk(2 * r + 1, 2 * r + 1);
+    dg.fillStyle = col;
+    const rr = r * r + r * 0.8;
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= rr) dg.fillRect(r + dx, r + dy, 1, 1);
+    discCache.set(key, c);
+  }
+  g.drawImage(c, cx - r, cy - r);
 }
+// small LRU for text images: live values like the score add a new entry on every change
+function cacheGet(map, key) { const v = map.get(key); if (v) { map.delete(key); map.set(key, v); } return v; }
+function cachePut(map, key, v, max = 200) { map.set(key, v); if (map.size > max) map.delete(map.keys().next().value); return v; }
 
 /* ---------- tiny 3x5 pixel font ---------- */
 const F3 = {
@@ -71,14 +84,14 @@ const F3 = {
 const smallCache = new Map();
 function smallImg(str, col) {
   const key = str + '|' + col;
-  let c = smallCache.get(key); if (c) return c;
+  let c = cacheGet(smallCache, key); if (c) return c;
   str = str.toUpperCase();
   const glyphs = [...str].map(ch => F3[ch] || F3[' ']);
   const w = Math.max(1, glyphs.reduce((s, gl) => s + gl[0].length + 1, 0) - 1);
   const [cc, g] = mk(w, 5); g.fillStyle = col;
   let x = 0;
   for (const gl of glyphs) { for (let y = 0; y < 5; y++) for (let i = 0; i < gl[y].length; i++) if (gl[y][i] === '#') g.fillRect(x + i, y, 1, 1); x += gl[0].length + 1; }
-  smallCache.set(key, cc); return cc;
+  return cachePut(smallCache, key, cc);
 }
 function small(g, str, x, y, col, align = 'left', scale = 1) {
   const c = smallImg(str, col); const w = c.width * scale;
@@ -88,27 +101,50 @@ function small(g, str, x, y, col, align = 'left', scale = 1) {
 }
 
 /* ---------- Press Start 2P (embedded, SIL OFL) for headings ---------- */
-const bigCache = new Map();
+const bigCache = new Map(), outlineCache = new Map();
+let bigScratch = null; // text is rendered and read back here, so the kept images never need a pixel readback
 function bigImg(str, col, size) {
   const key = str + '|' + col + '|' + size;
-  let c = bigCache.get(key); if (c) return c;
-  const [, m] = mk(1, 1); m.font = size + 'px PS2P';
+  let c = cacheGet(bigCache, key); if (c) return c;
+  if (!bigScratch) bigScratch = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const m = bigScratch;
+  m.font = size + 'px PS2P';
   const w = Math.max(1, Math.ceil(m.measureText(str).width));
-  const [cc, g] = mk(w + 1, size + 1);
-  g.font = size + 'px PS2P'; g.textBaseline = 'top'; g.fillStyle = col; g.fillText(str, 0, 0);
-  const id = g.getImageData(0, 0, cc.width, cc.height), d = id.data;
+  m.canvas.width = w + 1; m.canvas.height = size + 1; // resizing also clears it and resets its state
+  m.font = size + 'px PS2P'; m.textBaseline = 'top'; m.fillStyle = col; m.fillText(str, 0, 0);
+  const id = m.getImageData(0, 0, w + 1, size + 1), d = id.data;
   for (let i = 3; i < d.length; i += 4) d[i] = d[i] >= 110 ? 255 : 0;
+  const [cc, g] = mk(w + 1, size + 1);
   g.putImageData(id, 0, 0);
-  bigCache.set(key, cc); return cc;
+  return cachePut(bigCache, key, cc);
+}
+// text with its outline baked in; the image starts 1px left of and 1px above the text
+const OUTLINE_OFFS = [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1],[0,2],[1,2],[-1,2]];
+function outlinedImg(str, col, size, outline) {
+  const key = str + '|' + col + '|' + size + '|' + outline;
+  let c = cacheGet(outlineCache, key); if (c) return c;
+  const t = bigImg(str, col, size), o = bigImg(str, outline, size);
+  const [cc, g] = mk(t.width + 2, t.height + 3);
+  for (const [ox, oy] of OUTLINE_OFFS) g.drawImage(o, 1 + ox, 1 + oy);
+  g.drawImage(t, 1, 1);
+  return cachePut(outlineCache, key, cc);
+}
+// the big 3-2-1 countdown digit (dark rim, red outline, white face); the image starts 3px left of and above the digit
+function countdownImg(n) {
+  const key = 'countdown|' + n;
+  let c = cacheGet(outlineCache, key); if (c) return c;
+  const wt = bigImg(n, '#ffffff', 32), rd = bigImg(n, C.red, 32), dk = bigImg(n, C.outline, 32);
+  const [cc, g] = mk(wt.width + 6, wt.height + 8);
+  for (let dx = -3; dx <= 3; dx++) for (let dy = -3; dy <= 5; dy++) g.drawImage(dk, 3 + dx, 3 + dy);
+  for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 3; dy++) g.drawImage(rd, 3 + dx, 3 + dy);
+  g.drawImage(wt, 3, 3);
+  return cachePut(outlineCache, key, cc);
 }
 function big(g, str, x, y, col, size = 8, align = 'left', outline = null) {
   const c = bigImg(str, col, size);
   const dx = Math.round(align === 'center' ? x - c.width / 2 : align === 'right' ? x - c.width : x);
-  if (outline) {
-    const o = bigImg(str, outline, size);
-    for (const [ox, oy] of [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1],[0,2],[1,2],[-1,2]]) g.drawImage(o, dx + ox, y + oy);
-  }
-  g.drawImage(c, dx, y);
+  if (outline) g.drawImage(outlinedImg(str, col, size, outline), dx - 1, y - 1);
+  else g.drawImage(c, dx, y);
   return c.width;
 }
 
@@ -804,14 +840,17 @@ function throwBall(x, y) {
   balls.push({ x0: ORIGIN.x, y0: ORIGIN.y, x1: x, y1: y, t: 0, dur: 170 + d * 0.3, arc: 8 + d * 0.12 });
   throws++; SFX.toss();
 }
+// a random splat drawn once into a small image; ox/oy is where its centre sits
 function makeSplat(r) {
-  const pts = [];
+  const [c, g] = mk(2 * r + 3, 2 * r + 1);
   for (let dy = -r; dy <= r; dy++) for (let dx = -r - 1; dx <= r + 1; dx++) {
     const dd = (dx * dx) / 1.3 + dy * dy;
-    if (dd <= r * r * 0.55 || (dd <= r * r * 1.1 && Math.random() < 0.55)) pts.push([dx, dy, Math.random() < 0.25 ? C.snow2 : '#ffffff']);
+    if (dd <= r * r * 0.55 || (dd <= r * r * 1.1 && Math.random() < 0.55)) R(g, r + 1 + dx, r + dy, 1, 1, Math.random() < 0.25 ? C.snow2 : '#ffffff');
   }
-  return pts;
+  c.ox = r + 1; c.oy = r;
+  return c;
 }
+function drawSplat(g, s, x, y) { g.drawImage(s, Math.round(x) - s.ox, Math.round(y) - s.oy); }
 function burst(x, y, n) {
   for (let i = 0; i < n; i++) parts.push({ x, y, vx: rand(-0.09, 0.09), vy: rand(-0.12, -0.02), life: rand(300, 600), t: 0, col: Math.random() < 0.3 ? C.snow3 : '#fff' });
 }
@@ -996,8 +1035,13 @@ function update(dt) {
 /* ---------- drawing ---------- */
 const flakes = Array.from({ length: 70 }, () => ({ x: Math.random() * W, y: Math.random() * H, s: rand(0.008, 0.022), p: Math.random() * 6, c: Math.random() < 0.3 ? '#8fa6d9' : '#ffffff' }));
 
+let GARLAND = null; // the strand never moves, so it is drawn once; only the lights change
 function drawGarland(g) {
-  for (let x = 0; x < W; x++) { const y = 14 + Math.round(1.5 * Math.sin(x * Math.PI * 2 / 48)); R(g, x, y, 1, 1, C.gar1); R(g, x, y + 1, 1, 1, C.gar2); }
+  if (!GARLAND) {
+    let gg; [GARLAND, gg] = mk(W, 20);
+    for (let x = 0; x < W; x++) { const y = 14 + Math.round(1.5 * Math.sin(x * Math.PI * 2 / 48)); R(gg, x, y, 1, 1, C.gar1); R(gg, x, y + 1, 1, 1, C.gar2); }
+  }
+  g.drawImage(GARLAND, 0, 0);
   drawLights(g, Math.floor(T / 450));
 }
 function drawLights(g, shift) {
@@ -1037,7 +1081,7 @@ function drawActor(g, a) {
   } else {
     g.drawImage(TEAM[a.who].img, x, y);
   }
-  if (a.splat) { const [sx, sy] = a.splatAt; for (const [dx, dy, c] of a.splat) R(g, x + sx + dx, y + sy + dy, 1, 1, c); }
+  if (a.splat) drawSplat(g, a.splat, x + a.splatAt[0], y + a.splatAt[1]);
   g.restore();
 }
 function drawBubble(g, b) {
@@ -1185,7 +1229,7 @@ function drawPlay(g) {
   g.save();
   if (shake > 0) g.translate(Math.round(rand(-1, 1)), Math.round(rand(-1, 1)));
   drawScene(g);
-  for (const d of decals) { if (d.t > 1200 && Math.floor(d.t / 80) % 2) continue; for (const [dx, dy, c] of d.pts) R(g, d.x + dx, d.y + dy, 1, 1, c); }
+  for (const d of decals) { if (d.t > 1200 && Math.floor(d.t / 80) % 2) continue; drawSplat(g, d.pts, d.x, d.y); }
   for (const p of parts) R(g, p.x, p.y, 1, 1, p.col);
   for (const b of balls) drawBall(g, b);
   for (const b of bubbles) drawBubble(g, b);
@@ -1206,11 +1250,8 @@ function drawPlay(g) {
   if (ready > 0) {
     if (ready > GO_MS) {
       const n = String(Math.ceil((ready - GO_MS) / 1000));
-      const wt = bigImg(n, '#ffffff', 32), rd = bigImg(n, C.red, 32), dk = bigImg(n, C.outline, 32);
-      const x = Math.round(W / 2 - wt.width / 2), y = 82;
-      for (let dx = -3; dx <= 3; dx++) for (let dy = -3; dy <= 5; dy++) g.drawImage(dk, x + dx, y + dy);
-      for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 3; dy++) g.drawImage(rd, x + dx, y + dy);
-      g.drawImage(wt, x, y);
+      const x = Math.round(W / 2 - bigImg(n, '#ffffff', 32).width / 2), y = 82;
+      g.drawImage(countdownImg(n), x - 3, y - 3);
     }
     else big(g, 'THROW!', W / 2, 90, C.yellow, 16, 'center', C.red);
   }
@@ -1323,7 +1364,7 @@ function drawCoverTeam(g, anim) {
     const h = anim ? coverHits[p.idx] : null;
     const x = p.x + (h && h.t > 1280 ? (Math.floor(h.t / 40) % 2 ? 1 : -1) : 0), y = p.y + (h ? 0 : hop);
     g.drawImage(TEAM[p.idx].img, x, y);
-    if (h && !(h.t < 300 && Math.floor(h.t / 60) % 2)) for (const [dx, dy, c] of h.splat) R(g, x + 11 + dx, y + 8 + dy, 1, 1, c);
+    if (h && !(h.t < 300 && Math.floor(h.t / 60) % 2)) drawSplat(g, h.splat, x + 11, y + 8);
     ball(p.alt ? x + 2 : x + 20, y + 16);
   }
 }
@@ -1408,7 +1449,7 @@ function buildHowtoCards() {
     make('HIT', ['PELT THE IT', 'TEAM BEFORE', 'THEY DUCK.'], (g, cx, cy) => {
       const x = cx - 11, y = cy - 14;
       g.drawImage(TEAM[5].img, 0, 0, SW, 24, x, y, SW, 24);
-      for (const [dx, dy, col] of splat) R(g, x + 11 + dx, y + 8 + dy, 1, 1, col);
+      drawSplat(g, splat, x + 11, y + 8);
       R(g, cx - 16, cy + 10, 32, 2, C.snow); R(g, cx - 16, cy + 12, 32, 1, C.snow3);
     }),
     make('HURRY', ['SCORE ALL YOU', 'CAN IN', '60 SECONDS!'], (g, cx, cy) => {
@@ -1471,7 +1512,7 @@ function titleLand(b) {
   else if (!hitCoverTeam(x, y)) hitProp(CP, x, y);
 }
 function drawThrowFx(g) {
-  for (const d of decals) { if (d.t > 1200 && Math.floor(d.t / 80) % 2) continue; for (const [dx, dy, c] of d.pts) R(g, d.x + dx, d.y + dy, 1, 1, c); }
+  for (const d of decals) { if (d.t > 1200 && Math.floor(d.t / 80) % 2) continue; drawSplat(g, d.pts, d.x, d.y); }
   for (const p of parts) R(g, p.x, p.y, 1, 1, p.col);
   for (const b of balls) drawBall(g, b);
 }
@@ -1496,7 +1537,7 @@ const CARD_LABEL = 'OPEN YOUR CHRISTMAS CARD';
 const CARD_LINK = (() => { const w = smallImg(CARD_LABEL, '#fff').width + 13; return { x: Math.round(W / 2 - w / 2) - 2, y: 165, w: w + 4, h: 13 }; })();
 function drawCardLink(g, interactive) {
   const b = CARD_LINK, hov = interactive && mouse.on && inRect(mouse.x, mouse.y, b);
-  if (hov) frameHover = b;
+  if (hov) { frameHover = b; loadCardImg(); }
   const ex = b.x + 2, ey = b.y + 4 + (hov ? 0 : Math.round(Math.sin(T / 320))), col = hov ? C.yellow : C.red;
   // envelope, 10x7
   R(g, ex - 1, ey - 1, 12, 9, C.outline);
@@ -1514,12 +1555,15 @@ const cardEl = document.getElementById('card');
 const cardFly = cardEl.querySelector('.card-fly');
 const cardTilt = cardEl.querySelector('.card-tilt');
 const cardCloseBtn = cardEl.querySelector('.card-close');
+const cardImg = cardEl.querySelector('.card-face img');
+function loadCardImg() { if (!cardImg.getAttribute('src')) cardImg.src = cardImg.dataset.src; } // fetched on first hover or open
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const tilt = { x: 0, y: 0, tx: 0, ty: 0, lastMove: -1e9, raf: 0 };
 
 function openCard() {
   if (cardOpen || TR) return;
   cardOpen = true; cardClosing = false; mouse.on = false;
+  loadCardImg();
   cardEl.hidden = false;
   cardEl.classList.remove('closing');
   void cardEl.offsetWidth; // restart the fly-in animation
@@ -1654,11 +1698,13 @@ addEventListener('keydown', e => {
 });
 
 /* ---------- boot ---------- */
-let last = performance.now();
+let last = performance.now(), canvasFrozen = false;
 function frame(now) {
   const dt = Math.min(50, now - last); last = now;
   if (!document.hidden && state !== 'loading') update(dt);
-  draw();
+  // the card's blurred backdrop is recomputed whenever the canvas changes, so hold the canvas still while the card is up
+  if (!canvasFrozen) draw();
+  canvasFrozen = cardOpen && !cardClosing;
   requestAnimationFrame(frame);
 }
 async function boot() {

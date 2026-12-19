@@ -34,7 +34,7 @@ Your best score is kept in the browser's `localStorage`.
 - `game.js`: all game code
 - `sprites/`: the 23×28 character sprites (PNG)
 - `fonts/`: Press Start 2P (WOFF2), used for headings
-- `images/christmas-card.png`: the Christmas card shown from the home screen
+- `images/christmas-card.webp`: the Christmas card shown from the home screen
 
 ## Credits
 
