@@ -1246,7 +1246,7 @@ function draw() {
   else if (state === 'play') drawPlay(ctx);
   else drawOver(ctx);
   if (howto) drawHowto(ctx);
-  if (state === 'title') drawThrowFx(ctx);
+  if (state === 'title') { drawThrowFx(ctx); if (T - titleFadeStart >= 350) drawCoverNameTag(ctx); }
   if (TR) frameHover = null;
   if (frameHover !== lastHover) { if (frameHover) SFX.hover(); lastHover = frameHover; }
   drawSpeaker(ctx);
@@ -1327,15 +1327,24 @@ function drawCoverTeam(g, anim) {
     ball(p.alt ? x + 2 : x + 20, y + 16);
   }
 }
-function hitCoverTeam(x, y) {
+function coverTeamAt(x, y) {
   const list = coverTeamPos().reverse(); // front row first
-  for (const p of list) {
-    if (x >= p.x && x <= p.x + SW && y >= p.y && y <= p.y + SH) {
-      coverHits[p.idx] = { t: 1500, splat: makeSplat(3) };
-      SFX.hit(); return true;
-    }
-  }
-  return false;
+  return list.find(p => x >= p.x && x <= p.x + SW && y >= p.y && y <= p.y + SH) || null;
+}
+function hitCoverTeam(x, y) {
+  const p = coverTeamAt(x, y);
+  if (!p) return false;
+  coverHits[p.idx] = { t: 1500, splat: makeSplat(3) };
+  SFX.hit(); return true;
+}
+// name tag beside whichever teammate the mouse is over
+function drawCoverNameTag(g) {
+  if (!mouse.on || howto || cardOpen) return;
+  const p = coverTeamAt(mouse.x, mouse.y);
+  if (!p) return;
+  const str = TEAM[p.idx].name, w = smallImg(str, C.outline).width + 6;
+  const side = p.x + SW + 3 + w <= W - 2 ? 'right' : 'left';
+  drawBubble(g, { t: 1000, str, side, x: side === 'right' ? p.x + SW + 3 : p.x - 3, y: p.y + 6 });
 }
 const PLAY_BTN = { x: 160, y: 95, r: 20 };
 const START_BTN = { x: 110, y: 78, w: 100, h: 21 };
