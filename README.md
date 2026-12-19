@@ -30,6 +30,7 @@ Your best score is kept in the browser's `localStorage`.
 ## Files
 
 - `index.html`: page shell and canvas
+- `style.css`: page and Christmas card styles
 - `game.js`: all game code
 - `sprites/`: the 23×28 character sprites (PNG)
 - `fonts/`: Press Start 2P (WOFF2), used for headings
