@@ -758,13 +758,6 @@ function endGame() {
   musicStop();
   SFX.jingle();
 }
-function rankFor(s) {
-  if (s < 1500) return 'SNOW INTERN';
-  if (s < 4000) return 'FLURRY TECH';
-  if (s < 8000) return 'FROST ADMIN';
-  if (s < 13000) return 'BLIZZARD ENGINEER';
-  return 'CHIEF SNOW OFFICER';
-}
 
 /* ---------- gameplay ---------- */
 function progress() { return Math.min(1, elapsed / ROUND_MS); }
@@ -1151,30 +1144,42 @@ function drawOver(g) {
   big(g, "TIME'S UP!", W / 2, 21, '#ffffff', 16, 'center', C.red);
   big(g, 'SCORE ' + score.toLocaleString('en-US'), W / 2, 41, C.yellow, 8, 'center');
   small(g, newBest ? 'NEW BEST SCORE!' : 'BEST ' + best.toLocaleString('en-US'), W / 2, 51, newBest && Math.floor(T / 300) % 2 ? '#ffffff' : C.green, 'center');
-  small(g, 'RANK: ' + rankFor(score), W / 2, 58, '#ffffff', 'center');
   const acc = throws ? Math.round(hits / throws * 100) : 0;
-  small(g, 'ACCURACY ' + acc + '%   BUGS SQUASHED ' + bugs, W / 2, 65, C.snow3, 'center');
-  const maxHits = Math.max(...TEAM.map(t => t.hits));
-  const row2 = TEAM.slice(6);
-  if (santaHits > 0) row2.push({ name: 'SANTA', img: SANTA_IMG, hits: santaHits, santa: true });
-  const rows = [TEAM.slice(0, 6), row2];
-  rows.forEach((row, r) => {
-    const cw = 48, x0 = Math.round((W - row.length * cw) / 2), y = 75 + r * 37;
-    row.forEach((t, i) => {
-      const cx = x0 + i * cw + cw / 2;
-      const top = !t.santa && t.hits > 0 && t.hits === maxHits;
-      const frame = t.santa ? C.red : top ? C.yellow : null;
-      if (frame) { R(g, cx - 14, y - 2, 28, 25, frame); R(g, cx - 13, y - 1, 26, 23, C.bg); }
-      g.drawImage(t.img, 0, 0, SW, 22, cx - 11, y, SW, 22);
-      const tc = t.santa ? C.lred : top ? C.yellow : null;
-      small(g, t.name, cx, y + 24, tc || '#ffffff', 'center');
-      small(g, t.hits === 1 ? '1 HIT' : t.hits + ' HITS', cx, y + 30, tc || C.snow3, 'center');
-    });
-  });
-  if (maxHits > 0) small(g, 'GOLD FRAME = MOST SNOWBALLED', W / 2, 150, C.yellow, 'center');
+  small(g, 'ACCURACY ' + acc + '%   BUGS SQUASHED ' + bugs, W / 2, 58, C.snow3, 'center');
+  drawTopHits(g);
   drawButton(g, BTN, 'PLAY AGAIN', C.red, '#ff4d5e', '#9e1c2b');
   drawButton(g, BTN_HOME_OVER, 'HOME', C.harbor, '#2fa3e3', C.harborD);
   small(g, 'MERRY CHRISTMAS FROM YOUR GCLS IT UNIT', W / 2, 173, C.green, 'center');
+}
+// Time's Up: cards for whoever got snowballed the most (ties included) plus Santa if he was hit, 3 cards max
+function drawTopHits(g) {
+  const maxHits = Math.max(...TEAM.map(t => t.hits));
+  const slots = santaHits > 0 ? 2 : 3;
+  const top = maxHits > 0 ? TEAM.filter(t => t.hits === maxHits) : [];
+  const cards = top.slice(0, slots).map(t => ({ name: t.name, img: t.img, hits: t.hits, tag: 'MOST HIT', col: C.yellow }));
+  if (santaHits > 0) cards.push({ name: 'SANTA', img: SANTA_IMG, hits: santaHits, tag: 'BONUS', col: C.lred });
+  if (!cards.length) { small(g, 'NOBODY GOT SNOWBALLED!', W / 2, 100, C.snow3, 'center'); return; }
+  const cw = 60, ch = 72, gap = 10, y = 75;
+  const x0 = Math.round((W - (cards.length * cw + (cards.length - 1) * gap)) / 2);
+  cards.forEach((c, i) => {
+    const x = x0 + i * (cw + gap), cx = x + cw / 2;
+    R(g, x + 2, y + 3, cw, ch, 'rgba(0,0,0,0.45)');
+    R(g, x - 1, y - 1, cw + 2, ch + 2, C.outline);
+    R(g, x, y, cw, ch, c.col);
+    R(g, x + 2, y + 2, cw - 4, ch - 4, C.bg);
+    // tag tab on top of the card
+    const tw = smallImg(c.tag, '#fff').width + 6;
+    R(g, cx - tw / 2 - 1, y - 7, tw + 2, 8, C.outline);
+    R(g, cx - tw / 2, y - 6, tw, 6, c.col);
+    small(g, c.tag, cx, y - 5, C.outline, 'center');
+    const bob = Math.sin(T / 300 + i * 1.3) > 0.6 ? -1 : 0;
+    g.drawImage(c.img, 0, 0, SW, 22, Math.round(cx - SW), y + 5 + bob, SW * 2, 44);
+    small(g, c.name, cx, y + 53, c.col, 'center');
+    big(g, String(c.hits), cx - 1, y + 60, '#ffffff', 8, 'right');
+    small(g, c.hits === 1 ? 'HIT' : 'HITS', cx + 2, y + 62, C.snow3);
+  });
+  const extra = top.length - Math.min(top.length, slots);
+  if (extra > 0) small(g, '+' + extra + ' MORE TIED AT ' + maxHits + (maxHits === 1 ? ' HIT' : ' HITS'), W / 2, 151, C.snow3, 'center');
 }
 function drawPlay(g) {
   g.save();
