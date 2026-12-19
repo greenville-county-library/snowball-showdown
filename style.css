@@ -5,7 +5,8 @@ body{display:flex;align-items:center;justify-content:center}
 .home-logo{position:absolute;left:calc(3 * var(--px,3px));bottom:calc(2 * var(--px,3px));width:calc(46 * var(--px,3px));
   pointer-events:none;-webkit-user-select:none;user-select:none;opacity:0;transition:opacity .3s}
 .home-logo.show{opacity:1}
-.home-logo img{display:block;width:100%;height:auto}
+/* the SVG is inlined so its letters can be knocked down; they may tumble outside its box */
+.home-logo svg,.home-logo img{display:block;width:100%;height:auto;overflow:visible}
 /* the aiming cursor gets its own canvas on top, so it shows above HTML overlays like the logo */
 .cursor-layer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 canvas{image-rendering:pixelated;image-rendering:crisp-edges;cursor:none;touch-action:none;display:block;-webkit-user-select:none;user-select:none}

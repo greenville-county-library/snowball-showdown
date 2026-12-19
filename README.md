@@ -37,7 +37,7 @@ Your best score is kept in the browser's `localStorage`.
 - `fonts/`: Press Start 2P (WOFF2), used for headings
 - `images/christmas-card.webp`: the Christmas card shown from the home screen
 - `images/christmas-card.png`: the same card, offered by the card's download button
-- `images/gcls-logo.svg`: the Greenville County Library System logo on the home screen
+- `images/gcls-logo.svg`: the Greenville County Library System logo on the home screen, with each letter and icon piece as its own shape so a snowball can knock them down
 
 ## Credits
 

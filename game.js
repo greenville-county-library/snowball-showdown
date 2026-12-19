@@ -436,6 +436,8 @@ const SFX = {
   whoosh() { noise(0.18, 1500, 400, 0.08); },
   plop() { noise(0.1, 700, 150, 0.2, 'lowpass'); },
   thud() { noise(0.14, 400, 80, 0.35, 'lowpass'); tone(110, 55, 0.15, 'triangle', 0.08); },
+  tumble() { for (let i = 0; i < 5; i++) tone(320 - i * 30, 220 - i * 30, 0.06, 'triangle', 0.05, 0.1 + i * 0.08); },
+  rebuild() { [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, null, 0.06, 'square', 0.03, i * 0.1)); },
   power() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, null, 0.07, 'square', 0.045, i * 0.045)); },
   naughty() { [[392, 0.18], [370, 0.18], [349, 0.18], [330, 0.5]].reduce((t, [f, d]) => { tone(f, f * 0.97, d, 'sawtooth', 0.045, t); return t + d * 0.9; }, 0.05); },
   pop() { noise(0.12, 3000, 500, 0.3); [880, 1175, 1568].forEach((f, i) => tone(f, null, 0.08, 'square', 0.04, 0.05 + i * 0.05)); },
@@ -858,6 +860,7 @@ function hitActor(a, x, y, bx, auto) {
 function update(dt) {
   T += dt;
   updateTransition(dt);
+  updateLogoFx(dt);
   if (!TR) tickHowto(dt);
   if (state === 'play' && (paused || howto)) return;
   if (state === 'play' && TR && !TR.switched) return;
@@ -1196,6 +1199,78 @@ const homeLogo = document.getElementById('home-logo');
 let homeLogoOn = false;
 function showHomeLogo(on) { if (on !== homeLogoOn) { homeLogoOn = on; homeLogo.classList.toggle('show', on); } }
 
+/* ---------- logo easter egg: a snowball knocks its letters down, and 3 s later they hop back into place ---------- */
+const LOGO = { x: 3, w: 46, bottom: 2, vbW: 800, vbH: 261.92 }; // game px; must match .home-logo in style.css and the SVG viewBox
+const LOGO_DOWN_MS = 3000;
+let logoParts = null, logoFx = null;
+async function loadHomeLogo() {
+  try {
+    const res = await fetch('images/gcls-logo.svg');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    homeLogo.innerHTML = await res.text();
+    const svg = homeLogo.querySelector('svg');
+    svg.setAttribute('aria-hidden', 'true');
+    logoParts = [...svg.querySelectorAll('.piece')].map(el => {
+      const b = el.getBBox();
+      return { el, cx: b.x + b.width / 2, cy: b.y + b.height / 2, w: b.width, h: b.height };
+    });
+  } catch (e) {
+    // e.g. opened straight from the folder, where fetch is blocked: show the plain logo without the easter egg
+    homeLogo.innerHTML = '<img src="images/gcls-logo.svg" alt="">';
+  }
+}
+function logoTop() { return H - LOGO.bottom - LOGO.w * LOGO.vbH / LOGO.vbW; }
+function hitHomeLogo(x, y) {
+  if (!logoParts || logoFx || !homeLogoOn || reduceMotion.matches) return false;
+  if (x < LOGO.x || x > LOGO.x + LOGO.w || y < logoTop() || y > H - LOGO.bottom) return false;
+  const u = LOGO.vbW / LOGO.w, hx = (x - LOGO.x) * u, hy = (y - logoTop()) * u; // hit point in SVG units
+  logoFx = {
+    t: 0, back: false,
+    parts: logoParts.map(p => {
+      const side = p.cx >= hx ? 1 : -1, near = Math.max(0, 1 - Math.hypot(p.cx - hx, p.cy - hy) / 500);
+      return { p, x: 0, y: 0, r: 0, vx: side * rand(0.08, 0.3) * (1 + near), vy: -rand(0.35, 0.75) * (1 + near), vr: rand(-0.5, 0.5) };
+    })
+  };
+  SFX.thud(); SFX.tumble();
+  return true;
+}
+function updateLogoFx(dt) {
+  const f = logoFx;
+  if (!f) return;
+  f.t += dt;
+  if (!f.back) {
+    const u = LOGO.vbW / LOGO.w, ground = LOGO.vbH, left = -LOGO.x * u; // land on the logo's baseline; bounce off the screen's left edge
+    for (const q of f.parts) {
+      const p = q.p;
+      q.vy += 0.0016 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.r += q.vr * dt;
+      const rad = q.r * Math.PI / 180, c = Math.abs(Math.cos(rad)), s = Math.abs(Math.sin(rad));
+      const halfH = (c * p.h + s * p.w) / 2, halfW = (c * p.w + s * p.h) / 2;
+      if (p.cy + q.y + halfH >= ground) { // on the snow: bounce, slow down, and settle flat on a side
+        q.y = ground - halfH - p.cy;
+        if (q.vy > 0) { q.vy = q.vy > 0.12 ? -q.vy * 0.3 : 0; q.vx *= 0.6; q.vr *= 0.4; }
+        q.vx *= Math.pow(0.992, dt);
+        if (q.vy === 0) { q.vr = 0; q.r += (Math.round(q.r / 90) * 90 - q.r) * Math.min(1, dt * 0.012); }
+      }
+      if (p.cx + q.x - halfW < left && q.vx < 0) { q.x = left + halfW - p.cx; q.vx = -q.vx * 0.5; }
+    }
+    if (f.t >= LOGO_DOWN_MS) {
+      f.back = true; f.t = 0;
+      for (const q of f.parts) { q.fx = q.x; q.fy = q.y; q.fr = ((q.r % 360) + 540) % 360 - 180; }
+      SFX.rebuild();
+    }
+  } else {
+    let done = true;
+    f.parts.forEach((q, i) => {
+      const k = Math.max(0, Math.min(1, (f.t - i * 16) / 520));
+      if (k < 1) done = false;
+      const e = 1 + 2.70158 * Math.pow(k - 1, 3) + 1.70158 * Math.pow(k - 1, 2); // ease out, with a little overshoot
+      q.x = q.fx * (1 - e); q.y = q.fy * (1 - e); q.r = q.fr * (1 - e);
+    });
+    if (done) { for (const q of f.parts) q.p.el.removeAttribute('transform'); logoFx = null; return; }
+  }
+  for (const q of f.parts) q.p.el.setAttribute('transform', `translate(${q.x.toFixed(1)} ${q.y.toFixed(1)}) rotate(${q.r.toFixed(1)} ${q.p.cx.toFixed(1)} ${q.p.cy.toFixed(1)})`);
+}
+
 /* ---------- cover page (shown first, so the title screen can have music) ---------- */
 let COVER = null;
 function buildCover() {
@@ -1409,7 +1484,7 @@ function titleLand(b) {
   if (inRect(x, y, START_BTN)) { SFX.start(); transitionTo(startGame, 1100); }
   else if (inRect(x, y, BTN_HOWTO_TITLE)) openHowto('title');
   else if (inRect(x, y, CARD_LINK)) openCard();
-  else if (!hitCoverTeam(x, y)) hitProp(CP, x, y);
+  else if (!hitHomeLogo(x, y) && !hitCoverTeam(x, y)) hitProp(CP, x, y);
 }
 function drawThrowFx(g) {
   for (const d of decals) { if (d.t > 1200 && Math.floor(d.t / 80) % 2) continue; drawSplat(g, d.pts, d.x, d.y); }
@@ -1616,7 +1691,7 @@ async function boot() {
     const ff = new FontFace('PS2P', 'url(' + FONT_URL + ')');
     await ff.load(); document.fonts.add(ff);
   } catch (e) { console.warn('font load failed', e); }
-  await Promise.all([...SPRITES.map((s, i) => loadImg(s.src).then(im => { TEAM[i].img = im; })), loadArt()]);
+  await Promise.all([...SPRITES.map((s, i) => loadImg(s.src).then(im => { TEAM[i].img = im; })), loadArt(), loadHomeLogo()]);
   buildLayers(); resetProps(GP); resetProps(CP); buildCover(); buildHowtoCards();
   state = 'splash';
 }
