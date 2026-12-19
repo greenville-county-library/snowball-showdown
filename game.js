@@ -1484,8 +1484,13 @@ cardEl.addEventListener('pointermove', e => {
   tilt.lastMove = performance.now();
 });
 cardEl.addEventListener('pointerleave', () => { tilt.tx = tilt.ty = 0; });
-// keep Tab focus inside the open card
-cardEl.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); cardCloseBtn.focus(); } });
+// keep Tab focus inside the open card, cycling between its two buttons
+const cardDownloadBtn = cardEl.querySelector('.card-download');
+cardEl.addEventListener('keydown', e => {
+  if (e.key !== 'Tab') return;
+  e.preventDefault();
+  (document.activeElement === cardCloseBtn ? cardDownloadBtn : cardCloseBtn).focus();
+});
 
 function tiltLoop(now) {
   if (!cardOpen) return;

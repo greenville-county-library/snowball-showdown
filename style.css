@@ -34,15 +34,20 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges;cursor:none;touch-a
   background:linear-gradient(110deg,transparent 0 38%,rgba(255,255,255,.05) 42%,rgba(255,255,255,.32) 47%,rgba(255,255,255,.12) 50%,rgba(255,255,255,.28) 53%,rgba(255,255,255,0) 58%,transparent 100%);
   background-size:260% 100%;background-position:var(--shine,50%) 0;background-repeat:no-repeat}
 .card-glare{mix-blend-mode:soft-light;background:radial-gradient(circle at var(--glare-x,50%) var(--glare-y,50%),rgba(255,255,255,.35),transparent 55%)}
-.card-close{position:fixed;top:20px;right:20px;z-index:12;width:40px;height:40px;border:3px solid #14142a;border-radius:0;
+.card-close,.card-download{position:fixed;top:20px;right:20px;z-index:12;width:40px;height:40px;border:3px solid #14142a;border-radius:0;
   background:#d62839;color:#fff;font:16px/1 PS2P,monospace;cursor:pointer;box-shadow:0 4px 0 #9e1c2b,0 6px 12px rgba(0,0,0,.5);
   display:flex;align-items:center;justify-content:center;padding:0 0 0 2px;
   animation:card-pop .3s .85s cubic-bezier(.2,1.6,.4,1) both}
+/* download sits just left of the close button, in the game's secondary blue */
+.card-download{right:72px;box-sizing:border-box;padding:0;background:#0d84c7;box-shadow:0 4px 0 #0a6aa1,0 6px 12px rgba(0,0,0,.5);text-decoration:none;animation-delay:.92s}
+.card-download:hover,.card-download:focus-visible{background:#2fa3e3;outline:none}
+.card-download:focus-visible{box-shadow:0 0 0 3px #ffd23f,0 4px 0 #0a6aa1}
+.card-download:active{transform:translateY(2px)}
 .card-close:hover,.card-close:focus-visible{background:#ff4d5e;outline:none}
 .card-close:focus-visible{box-shadow:0 0 0 3px #ffd23f,0 4px 0 #9e1c2b}
 .card-close:active{transform:translateY(2px)}
 .card-hint{margin:22px 0 0;color:#d3def2;font-size:10px;letter-spacing:1px;animation:card-pop .4s 1s ease-out both;text-align:center;padding:0 12px}
-.closing .card-close,.closing .card-hint{animation:card-undim .2s ease-in both}
+.closing .card-close,.closing .card-download,.closing .card-hint{animation:card-undim .2s ease-in both}
 .sparkle{position:fixed;width:var(--sz,4px);height:var(--sz,4px);pointer-events:none;z-index:11;
   box-shadow:0 0 6px currentColor;animation:sparkle .9s ease-out forwards}
 @keyframes card-dim{from{opacity:0}}
@@ -57,5 +62,5 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges;cursor:none;touch-a
 @media (prefers-reduced-motion:reduce){
   .card-fly{animation:card-dim .2s ease-out both}
   .closing .card-fly{animation:card-undim .15s ease-in both}
-  .card-close,.card-hint{animation:none}
+  .card-close,.card-download,.card-hint{animation:none}
 }
