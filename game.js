@@ -1477,7 +1477,6 @@ function closeCard() {
   }, reduceMotion.matches ? 150 : 420);
 }
 cardCloseBtn.addEventListener('click', closeCard);
-cardEl.addEventListener('pointerdown', e => { if (!e.target.closest('.card-tilt, .card-close')) closeCard(); });
 cardEl.addEventListener('pointermove', e => {
   const r = cardFly.getBoundingClientRect();
   tilt.tx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / (r.width / 2)));
