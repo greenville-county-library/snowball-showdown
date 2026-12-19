@@ -20,12 +20,16 @@ const cv = document.getElementById('c');
 const ctx = cv.getContext('2d', { alpha: false }); // every frame paints the full background
 cv.width = W; cv.height = H;
 ctx.imageSmoothingEnabled = false;
+const cursorCv = document.getElementById('cursor');
+cursorCv.width = W; cursorCv.height = H;
+const cursorCtx = cursorCv.getContext('2d');
 
 function fit() {
   const s0 = Math.min(innerWidth / W, innerHeight / H);
   const s = s0 >= 2 ? Math.floor(s0) : s0;
   cv.style.width = (W * s) + 'px';
   cv.style.height = (H * s) + 'px';
+  document.getElementById('stage').style.setProperty('--px', s + 'px'); // lets HTML overlays size themselves in game pixels
 }
 addEventListener('resize', fit); fit();
 
@@ -1169,13 +1173,19 @@ function draw() {
   else drawOver(ctx);
   if (howto) drawHowto(ctx);
   if (state === 'title') { drawThrowFx(ctx); if (T - titleFadeStart >= 350) drawCoverNameTag(ctx); }
+  showHomeLogo(state === 'title' && !TR && !howto);
   if (TR) frameHover = null;
   if (frameHover !== lastHover) { if (frameHover) SFX.hover(); lastHover = frameHover; }
   drawSpeaker(ctx);
   drawTransition(ctx);
-  drawReticle(ctx);
+  cursorCtx.clearRect(0, 0, W, H); drawReticle(cursorCtx); // own layer, above the logo
 }
 
+
+// the GCLS logo is a crisp SVG laid over the canvas, so it fades in and out instead of being drawn
+const homeLogo = document.getElementById('home-logo');
+let homeLogoOn = false;
+function showHomeLogo(on) { if (on !== homeLogoOn) { homeLogoOn = on; homeLogo.classList.toggle('show', on); } }
 
 /* ---------- cover page (shown first, so the title screen can have music) ---------- */
 let COVER = null;

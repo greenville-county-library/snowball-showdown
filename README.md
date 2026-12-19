@@ -36,6 +36,7 @@ Your best score is kept in the browser's `localStorage`.
 - `sprites/props/`: the clickable props: snowman, hat, laptop (and cracked), tree, presents, wreath (PNG)
 - `fonts/`: Press Start 2P (WOFF2), used for headings
 - `images/christmas-card.webp`: the Christmas card shown from the home screen
+- `images/gcls-logo.svg`: the Greenville County Library System logo on the home screen
 
 ## Credits
 
