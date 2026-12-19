@@ -32,7 +32,8 @@ Your best score is kept in the browser's `localStorage`.
 - `index.html`: page shell and canvas
 - `style.css`: page and Christmas card styles
 - `game.js`: all game code
-- `sprites/`: the 23×28 character sprites (PNG)
+- `sprites/`: the 23×28 team sprites, plus Santa, the bug and the snow blower (PNG)
+- `sprites/props/`: the clickable props: snowman, hat, laptop (and cracked), tree, presents, wreath (PNG)
 - `fonts/`: Press Start 2P (WOFF2), used for headings
 - `images/christmas-card.webp`: the Christmas card shown from the home screen
 

@@ -151,86 +151,27 @@ function big(g, str, x, y, col, size = 8, align = 'left', outline = null) {
 /* ---------- team ---------- */
 const TEAM = SPRITES.map(s => ({ name: s.name.toUpperCase(), img: null, hits: 0 }));
 const SW = 23, SH = 28;
+const BLW = 22, BLH = 18; // snow blower sprite size
 
-const BUG_ART = [
-  '..o.......o..',
-  '...o.....o...',
-  '...ooooooo...',
-  '..ogwrgrwgo..',
-  '.ogggggggggo.',
-  'o.ogggdgggo.o',
-  '.oogdgggdgoo.',
-  '..ogggdgggo..',
-  'o.ogdgggdgo.o',
-  '.oogggdgggoo.',
-  '...ooooooo...',
-  '..o.......o..'
-];
+/* ---------- other sprites and props (PNG files, loaded at boot) ---------- */
+const ART = {
+  santa: 'sprites/santa.png', bug: 'sprites/bug.png', blower: 'sprites/snow-blower.png',
+  wreath: 'sprites/props/wreath.png', tree: 'sprites/props/tree.png', snowman: 'sprites/props/snowman.png',
+  hat: 'sprites/props/snowman-hat.png', presentRed: 'sprites/props/present-red.png', presentBlue: 'sprites/props/present-blue.png',
+  laptop: 'sprites/props/laptop.png', laptopCracked: 'sprites/props/laptop-cracked.png'
+};
 let BUG_IMG, BLOWER_IMG, SANTA_IMG;
-const SANTA_ART = [
-"...........ooooo.......",
-"..........orrrrro.ooo..",
-".........orrrrrrrowwwo.",
-"........orrrrrrrrowwwo.",
-".......orrrrrrrrrroooo.",
-"......owwwwwwwwwwwo....",
-"......owwwwwwwwwwwo....",
-"......osssssssssso.....",
-"......osseessseeso.....",
-"......ossssssnsssso....",
-"......opswwwwwwwpso....",
-".....owwwwwmmwwwwwo....",
-".....owwwwwwwwwwwwo....",
-"....oowwwwwwwwwwwwoo...",
-"...orrrwwwwwwwwwwrrro..",
-"..orrrrrwwwwwwwwrrrrro.",
-"..orrrrrrwwwwwwrrrrrro.",
-"..orrorrrrwwwwrrrrorro.",
-"..orrorrrrrwwrrrrrorro.",
-"..okkokkkkkyyykkkkokko.",
-"..okkorrrrrwrrrrrrokko.",
-"...oo.orrrrwrrrrro.oo..",
-"......orrrrwrrrrro.....",
-"......owwwwwwwwwwo.....",
-"......orrrro.orrrro....",
-"......okkkko.okkkko....",
-".....okkkkko.okkkkko...",
-".....oooooo...oooooo...",
-];
-function buildSanta() {
-  const [c, g] = mk(SW, SH);
-  const col = { o: C.outline, r: C.red, w: C.snow, s: '#f1c6a4', p: '#ff8c96', e: C.outline, n: '#e69682', k: '#1e1e28', y: C.yellow, m: '#9e1c2b' };
-  SANTA_ART.forEach((row, y) => [...row].forEach((ch, x) => { if (col[ch]) R(g, x, y, 1, 1, col[ch]); }));
-  SANTA_IMG = c;
+const PROP = {};
+// resolves to a blank 1x1 canvas if the file is missing, so drawing never throws
+function loadImg(src) {
+  return new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => { console.warn('missing image', src); res(mk(1, 1)[0]); }; im.src = src; });
 }
-const BLW = 22, BLH = 18;
-function buildBlower() {
-  const [c, g] = mk(BLW, BLH);
-  const O = C.outline;
-  // snow spraying out of the chute
-  R(g, 1, 1, 3, 2, C.snow2); R(g, 3, 0, 6, 3, '#ffffff'); R(g, 0, 3, 2, 1, C.snow2); R(g, 5, 3, 3, 1, '#ffffff');
-  // chute + deflector
-  R(g, 6, 2, 6, 2, O); R(g, 7, 2, 4, 1, '#9aa7c2');
-  R(g, 8, 3, 4, 6, O); R(g, 9, 4, 2, 5, '#9aa7c2'); R(g, 9, 4, 1, 5, '#c5cfe2');
-  // handle
-  R(g, 17, 1, 5, 2, O); R(g, 18, 1, 3, 1, '#3c4f86');
-  R(g, 17, 2, 2, 8, O); R(g, 18, 3, 1, 6, '#5b6478');
-  // body
-  R(g, 2, 8, 16, 7, O); R(g, 3, 9, 14, 5, C.red); R(g, 3, 9, 14, 1, '#ff6b6b'); R(g, 3, 13, 14, 1, '#9e1c2b');
-  R(g, 11, 10, 4, 2, C.yellow); R(g, 12, 10, 2, 1, '#fff3b0');
-  // auger housing
-  R(g, 0, 11, 5, 5, O); R(g, 1, 12, 3, 3, '#9aa7c2'); R(g, 1, 13, 3, 1, '#5b6478');
-  // wheels
-  disc(g, 7, 15, 2, O); R(g, 7, 15, 1, 1, '#5b6478');
-  disc(g, 15, 15, 2, O); R(g, 15, 15, 1, 1, '#5b6478');
-  BLOWER_IMG = c;
+async function loadArt() {
+  const keys = Object.keys(ART), imgs = await Promise.all(keys.map(k => loadImg(ART[k])));
+  keys.forEach((k, i) => { PROP[k] = imgs[i]; });
+  SANTA_IMG = PROP.santa; BUG_IMG = PROP.bug; BLOWER_IMG = PROP.blower;
 }
-function buildBug() {
-  const [c, g] = mk(13, 12);
-  const col = { o: C.outline, g: C.green, d: '#1f9e5a', r: C.lred, w: '#fff' };
-  BUG_ART.forEach((row, y) => [...row].forEach((ch, x) => { if (col[ch]) R(g, x, y, 1, 1, col[ch]); }));
-  BUG_IMG = c;
-}
+
 
 /* ---------- layout ---------- */
 const RACK_TOP = 54, RACK_H = 42, RACK_W = 28;
@@ -254,12 +195,6 @@ function windowArt(g, x, y, w, h, moon) {
   R(g, x + (w >> 1) - 1, y, 2, h, C.dark); R(g, x, y + (h >> 1) - 1, w, 2, C.dark);
   // sill with snow
   R(g, x - 3, y + h + 2, w + 6, 2, C.snow3); R(g, x - 3, y + h + 1, w + 6, 1, C.snow);
-}
-function wreath(g, cx, cy) {
-  for (let a = 0; a < 28; a++) { const t = a / 28 * Math.PI * 2; disc(g, Math.round(cx + Math.cos(t) * 7), Math.round(cy + Math.sin(t) * 7), 2, a % 2 ? C.gar1 : C.gar2); }
-  for (let a = 0; a < 7; a++) { const t = a / 7 * Math.PI * 2 + 0.3; R(g, Math.round(cx + Math.cos(t) * 7), Math.round(cy + Math.sin(t) * 7), 1, 1, LIGHTS[a % 4]); }
-  R(g, cx - 3, cy + 6, 7, 3, C.red); R(g, cx - 1, cy + 7, 3, 1, '#ff6b6b');
-  R(g, cx - 4, cy + 9, 2, 3, C.red); R(g, cx + 3, cy + 9, 2, 3, C.red);
 }
 function rackArt(g, cx) {
   const x = cx - RACK_W / 2, y = RACK_TOP, w = RACK_W, h = RACK_H;
@@ -302,36 +237,6 @@ function deskArt(g) {
   R(g, x + w - 8, y - 6, 1, 6, C.red); R(g, x + w - 8, y - 6, 3, 1, C.red); R(g, x + w - 6, y - 5, 1, 1, C.red);
   R(g, x + w - 8, y - 4, 1, 1, '#fff'); R(g, x + w - 8, y - 2, 1, 1, '#fff'); R(g, x + w - 7, y - 6, 1, 1, '#fff');
 }
-function treeArt(g, cx, base, tree = true, presents = true) {
-  if (tree) {
-  R(g, cx - 2, base - 6, 4, 6, '#5a3a22');
-  const tiers = [[base - 6, 14], [base - 16, 11], [base - 25, 8], [base - 32, 5]];
-  for (const [ty, hw] of tiers) for (let i = 0; i < 11; i++) { const ww = Math.round(hw * (i + 1) / 11); R(g, cx - ww, ty - 11 + i, ww * 2, 1, i % 3 === 2 ? C.gar1 : C.gar2); }
-  const orn = [[-6, -10], [5, -12], [-3, -19], [4, -22], [0, -29], [-8, -9], [8, -8], [1, -15]];
-  orn.forEach(([ox, oy], i) => R(g, cx + ox, base + oy, 2, 2, LIGHTS[i % 4]));
-  R(g, cx - 1, base - 46, 2, 5, C.yellow); R(g, cx - 3, base - 44, 6, 1, C.yellow);
-  }
-  if (!presents) return;
-  R(g, cx - 13, base - 6, 9, 7, C.red); R(g, cx - 9, base - 6, 1, 7, C.yellow); R(g, cx - 13, base - 3, 9, 1, C.yellow);
-  R(g, cx + 4, base - 5, 8, 6, C.blue); R(g, cx + 7, base - 5, 1, 6, '#fff'); R(g, cx + 4, base - 3, 8, 1, '#fff');
-}
-function snowmanArt(g, cx, base, hat = true, laptop = true) {
-  disc(g, cx, base - 8, 8, C.outline); disc(g, cx, base - 8, 7, C.snow);
-  disc(g, cx, base - 21, 6, C.outline); disc(g, cx, base - 21, 5, C.snow);
-  disc(g, cx, base - 31, 5, C.outline); disc(g, cx, base - 31, 4, C.snow);
-  R(g, cx - 2, base - 33, 1, 1, C.outline); R(g, cx + 1, base - 33, 1, 1, C.outline);
-  R(g, cx, base - 31, 3, 1, '#f08a24');
-  R(g, cx - 5, base - 26, 10, 2, C.red); R(g, cx + 2, base - 26, 2, 5, C.red);
-  if (hat) {
-  R(g, cx - 4, base - 37, 8, 1, C.outline); R(g, cx - 3, base - 42, 6, 5, C.outline); R(g, cx - 3, base - 39, 6, 1, C.red);
-  }
-  R(g, cx, base - 21, 1, 1, C.outline); R(g, cx, base - 18, 1, 1, C.outline);
-  if (laptop) {
-  R(g, cx - 16, base - 20, 10, 7, '#9aa7c2'); R(g, cx - 15, base - 19, 8, 5, C.blue); R(g, cx - 14, base - 18, 2, 1, '#fff');
-  R(g, cx - 18, base - 13, 13, 2, '#9aa7c2');
-  }
-  R(g, cx - 7, base - 19, 3, 1, '#5a3a22'); // stick arm
-}
 function buildLayers() {
   let g;
   [LB, g] = mk(W, H);
@@ -368,32 +273,8 @@ function buildLayers() {
 
 /* ---------- easter-egg props (no points) ---------- */
 // GP = props in the game office, CP = props on the start screen (same art, shifted)
-const PROP = {};
 const GP = { sx: 0, sy: 0, tx: 0, ty: 0, wreath: true, bell: true, ground: x => 152 + Math.round(2 * Math.sin(x / 9) + 1.5 * Math.sin(x / 3.7)) };
 const CP = { sx: 10, sy: 6, tx: -10, ty: 12, wreath: false, bell: false, ground: x => 144 + Math.round(2 * Math.sin(x / 11) + 1.5 * Math.sin(x / 4.3)) };
-function buildProps() {
-  let g;
-  [PROP.wreathImg, g] = mk(24, 24); wreath(g, 12, 11);
-  [PROP.treeImg, g] = mk(32, 50); treeArt(g, 16, 48, true, false);
-  [PROP.presentsImg, g] = mk(40, 12); treeArt(g, 20, 10, false, true);
-  [PROP.presentsRed, g] = mk(40, 12); R(g, 7, 4, 9, 7, C.red); R(g, 11, 4, 1, 7, C.yellow); R(g, 7, 7, 9, 1, C.yellow);
-  [PROP.snowImg, g] = mk(26, 48); snowmanArt(g, 13, 46, false, false);
-  [PROP.hatImg, g] = mk(8, 6);
-  R(g, 0, 5, 8, 1, C.outline); R(g, 1, 0, 6, 5, C.outline); R(g, 1, 3, 6, 1, C.red);
-  const laptop = cracked => {
-    const [c, lg] = mk(13, 9);
-    R(lg, 2, 0, 10, 7, '#9aa7c2'); R(lg, 0, 7, 13, 2, '#9aa7c2');
-    if (!cracked) { R(lg, 3, 1, 8, 5, C.blue); R(lg, 4, 2, 2, 1, '#fff'); }
-    else {
-      R(lg, 3, 1, 8, 5, '#0c1a3a');
-      for (const [x, y] of [[4,1],[5,2],[6,2],[7,3],[6,4],[5,5],[8,3],[9,2],[10,1],[8,4],[9,5],[4,3],[3,4]]) R(lg, x, y, 1, 1, '#ffffff');
-      R(lg, 10, 4, 1, 1, '#8fa6d9'); R(lg, 3, 2, 1, 1, '#8fa6d9');
-    }
-    return c;
-  };
-  PROP.laptopImg = laptop(false); PROP.laptopCracked = laptop(true);
-  resetProps(GP); resetProps(CP);
-}
 function resetProps(P) {
   P.hat = { state: 'on', x: 22 + P.sx, y: 112 + P.sy, vx: 0, vy: 0, bounced: false };
   P.wr = { state: 'wall', off: 0, vy: 0, bounced: false, shake: 0, tilt: 0 };
@@ -419,11 +300,11 @@ function updateProps(P, dt) {
 function drawWreath(g) {
   const w = GP.wr;
   const sx = w.shake > 0 ? (Math.floor(w.shake / 40) % 2 ? 1 : -1) : 0;
-  if (!w.tilt) { g.drawImage(PROP.wreathImg, 148 + sx, 35 + Math.round(w.off)); return; }
+  if (!w.tilt) { g.drawImage(PROP.wreath, 148 + sx, 35 + Math.round(w.off)); return; }
   g.save();
   g.translate(160 + sx, 46 + Math.round(w.off));
   g.rotate(w.tilt);
-  g.drawImage(PROP.wreathImg, -12, -11);
+  g.drawImage(PROP.wreath, -12, -11); // uncropped 24x24 so the tilt pivots exactly as drawn
   g.restore();
 }
 function drawFrontProps(g, P) {
@@ -435,15 +316,15 @@ function drawFrontProps(g, P) {
     if (ding && P.bellT > 200) { R(g, 126, 120, 1, 1, '#fff'); R(g, 137, 120, 1, 1, '#fff'); R(g, 125, 118, 1, 1, '#fff'); R(g, 138, 118, 1, 1, '#fff'); }
   }
   const sh = P.treeShake > 0 ? (Math.floor(P.treeShake / 45) % 2 ? 1 : -1) : 0;
-  g.drawImage(PROP.treeImg, 284 + P.tx + sh, 104 + P.ty);
-  if (P === GP && gift.state !== 'wrapped') g.drawImage(PROP.presentsRed, 280, 142);
+  g.drawImage(PROP.tree, 286 + P.tx + sh, 106 + P.ty);
+  if (P === GP && gift.state !== 'wrapped') g.drawImage(PROP.presentRed, 287, 146);
   else {
     const wx = P === GP && gift.wob > 0 ? (Math.floor(gift.wob / 50) % 2 ? 1 : -1) : 0;
-    g.drawImage(PROP.presentsRed, 280 + P.tx, 142 + P.ty);
-    g.drawImage(PROP.presentsImg, 24, 0, 16, 12, 304 + P.tx + wx, 142 + P.ty, 16, 12);
+    g.drawImage(PROP.presentRed, 287 + P.tx, 146 + P.ty);
+    g.drawImage(PROP.presentBlue, 304 + P.tx + wx, 147 + P.ty);
   }
-  g.drawImage(PROP.snowImg, 13 + P.sx, 108 + P.sy);
-  g.drawImage(P.cracked ? PROP.laptopCracked : PROP.laptopImg, 8 + P.sx, 134 + P.sy);
+  g.drawImage(PROP.snowman, 18 + P.sx, 118 + P.sy);
+  g.drawImage(P.cracked ? PROP.laptopCracked : PROP.laptop, 8 + P.sx, 134 + P.sy);
 }
 function drawBlowerGlow(g, x, y) {
   const cx = x + 11, cy = y + 9, p = (Math.sin(T / 170) + 1) / 2;
@@ -473,7 +354,7 @@ function drawGiftBlower(g) {
 }
 function drawHat(g, P) {
   const h = P.hat;
-  g.drawImage(PROP.hatImg, Math.round(h.x), Math.round(h.y));
+  g.drawImage(PROP.hat, Math.round(h.x), Math.round(h.y));
 }
 function hitProp(P, x, y) {
   const lx = x - P.sx, ly = y - P.sy, tx = x - P.tx, ty = y - P.ty;
@@ -1712,8 +1593,8 @@ async function boot() {
     const ff = new FontFace('PS2P', 'url(' + FONT_URL + ')');
     await ff.load(); document.fonts.add(ff);
   } catch (e) { console.warn('font load failed', e); }
-  await Promise.all(SPRITES.map((s, i) => new Promise(res => { const im = new Image(); im.onload = () => { TEAM[i].img = im; res(); }; im.onerror = res; im.src = s.src; })));
-  buildBug(); buildBlower(); buildSanta(); buildLayers(); buildProps(); buildCover(); buildHowtoCards();
+  await Promise.all([...SPRITES.map((s, i) => loadImg(s.src).then(im => { TEAM[i].img = im; })), loadArt()]);
+  buildLayers(); resetProps(GP); resetProps(CP); buildCover(); buildHowtoCards();
   state = 'splash';
 }
 window.__game = { get state() { return state; }, get actives() { return actives; }, get score() { return score; }, setTime(ms) { timeLeft = ms; } };
