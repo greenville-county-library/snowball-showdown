@@ -111,13 +111,22 @@ function bigImg(str, col, size) {
   const key = str + '|' + col + '|' + size;
   let c = cacheGet(bigCache, key); if (c) return c;
   if (!bigScratch) bigScratch = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  // At 8px the browser draws some of the font's diagonal pixels at half strength (W, M, A, ...), and the cutoff
+  // below fills them in, so a W turns into a block. At 16px every font pixel is a clean 2x2 block, so 8px text
+  // is drawn at 16px and one pixel is taken from each block.
+  const k = size === 8 ? 2 : 1;
   const m = bigScratch;
-  m.font = size + 'px PS2P';
-  const w = Math.max(1, Math.ceil(m.measureText(str).width));
-  m.canvas.width = w + 1; m.canvas.height = size + 1; // resizing also clears it and resets its state
-  m.font = size + 'px PS2P'; m.textBaseline = 'top'; m.fillStyle = col; m.fillText(str, 0, 0);
-  const id = m.getImageData(0, 0, w + 1, size + 1), d = id.data;
-  for (let i = 3; i < d.length; i += 4) d[i] = d[i] >= 110 ? 255 : 0;
+  m.font = size * k + 'px PS2P';
+  const w = Math.max(1, Math.ceil(m.measureText(str).width / k));
+  const sw = (w + 1) * k;
+  m.canvas.width = sw; m.canvas.height = (size + 1) * k; // resizing also clears it and resets its state
+  m.font = size * k + 'px PS2P'; m.textBaseline = 'top'; m.fillStyle = col; m.fillText(str, 0, 0);
+  const src = m.getImageData(0, 0, sw, (size + 1) * k).data;
+  const id = new ImageData(w + 1, size + 1), d = id.data;
+  for (let y = 0; y <= size; y++) for (let x = 0; x <= w; x++) {
+    const s = (y * k * sw + x * k) * 4, o = (y * (w + 1) + x) * 4;
+    d[o] = src[s]; d[o + 1] = src[s + 1]; d[o + 2] = src[s + 2]; d[o + 3] = src[s + 3] >= 110 ? 255 : 0;
+  }
   const [cc, g] = mk(w + 1, size + 1);
   g.putImageData(id, 0, 0);
   return cachePut(bigCache, key, cc);
