@@ -1062,8 +1062,8 @@ function drawTitle(g) {
   g.globalAlpha = 1 - f; drawGreeting(g);
   g.globalAlpha = 1;
 }
-const BTN = { x: 62, y: 157, w: 104, h: 13 };
-const BTN_HOME_OVER = { x: 174, y: 157, w: 84, h: 13 };
+const BTN = { x: 62, y: 154, w: 104, h: 13 };
+const BTN_HOME_OVER = { x: 174, y: 154, w: 84, h: 13 };
 const BTN_RESUME = { x: 106, y: 74, w: 108, h: 14 };
 const BTN_HOWTO_PAUSE = { x: 106, y: 93, w: 108, h: 14 };
 const BTN_HOME_PAUSE = { x: 106, y: 112, w: 108, h: 14 };
@@ -1090,7 +1090,7 @@ function drawOver(g) {
   drawTopHits(g);
   drawButton(g, BTN, 'PLAY AGAIN', C.red, '#ff4d5e', '#9e1c2b');
   drawButton(g, BTN_HOME_OVER, 'HOME', C.harbor, '#2fa3e3', C.harborD);
-  small(g, 'MERRY CHRISTMAS FROM YOUR GCLS IT UNIT', W / 2, 173, C.green, 'center');
+  drawCardLink(g, true, CARD_LINK_OVER);
 }
 // Time's Up: cards for whoever got snowballed the most (ties included) plus Santa if he was hit, 3 cards max
 function drawTopHits(g) {
@@ -1100,7 +1100,7 @@ function drawTopHits(g) {
   const cards = top.slice(0, slots).map(t => ({ name: t.name, img: t.img, hits: t.hits, tag: 'MOST HIT', col: C.yellow }));
   if (santaHits > 0) cards.push({ name: 'SANTA', img: SANTA_IMG, hits: santaHits, tag: 'BONUS', col: C.lred });
   if (!cards.length) { small(g, 'NOBODY GOT SNOWBALLED!', W / 2, 100, C.snow3, 'center'); return; }
-  const cw = 60, ch = 72, gap = 10, y = 75;
+  const cw = 60, ch = 72, gap = 10, y = 72;
   const x0 = Math.round((W - (cards.length * cw + (cards.length - 1) * gap)) / 2);
   cards.forEach((c, i) => {
     const x = x0 + i * (cw + gap), cx = x + cw / 2;
@@ -1120,7 +1120,7 @@ function drawTopHits(g) {
     small(g, c.hits === 1 ? 'HIT' : 'HITS', cx + 2, y + 62, C.snow3);
   });
   const extra = top.length - Math.min(top.length, slots);
-  if (extra > 0) small(g, '+' + extra + ' MORE TIED AT ' + maxHits + (maxHits === 1 ? ' HIT' : ' HITS'), W / 2, 151, C.snow3, 'center');
+  if (extra > 0) small(g, '+' + extra + ' MORE TIED AT ' + maxHits + (maxHits === 1 ? ' HIT' : ' HITS'), W / 2, 148, C.snow3, 'center');
 }
 function drawPlay(g) {
   g.save();
@@ -1507,11 +1507,12 @@ function goHome() {
 }
 
 
-/* ---------- christmas card: footer link on the title screen opens a tilting card ---------- */
+/* ---------- christmas card: footer link on the title and game over screens opens a tilting card ---------- */
 const CARD_LABEL = 'OPEN YOUR CHRISTMAS CARD';
 const CARD_LINK = (() => { const w = smallImg(CARD_LABEL, '#fff').width + 13; return { x: Math.round(W / 2 - w / 2) - 2, y: 165, w: w + 4, h: 13 }; })();
-function drawCardLink(g, interactive) {
-  const b = CARD_LINK, hov = interactive && mouse.on && inRect(mouse.x, mouse.y, b);
+const CARD_LINK_OVER = { ...CARD_LINK, y: 167 }; // game over: just below PLAY AGAIN / HOME
+function drawCardLink(g, interactive, b = CARD_LINK) {
+  const hov = interactive && mouse.on && inRect(mouse.x, mouse.y, b);
   if (hov) { frameHover = b; loadCardImg(); }
   const ex = b.x + 2, ey = b.y + 4 + (hov ? 0 : Math.round(Math.sin(T / 320))), col = hov ? C.yellow : C.red;
   // envelope, 10x7
@@ -1645,6 +1646,7 @@ function press(x, y) {
   if (state === 'over' && overT > 700) {
     if (inRect(x, y, BTN)) { SFX.start(); transitionTo(startGame); }
     else if (inRect(x, y, BTN_HOME_OVER)) transitionTo(goHome);
+    else if (inRect(x, y, CARD_LINK_OVER)) openCard();
   }
 }
 cv.addEventListener('pointerdown', e => { e.preventDefault(); audio(); const p = toGame(e); mouse.x = p.x; mouse.y = p.y; mouse.on = e.pointerType === 'mouse'; press(p.x, p.y); });
@@ -1666,7 +1668,7 @@ addEventListener('keydown', e => {
     if (state === 'play') { setPaused(!paused); return; }
     if (state === 'over' && overT > 700 && e.key === 'Escape') { transitionTo(goHome); return; }
   }
-  if ((e.key === 'c' || e.key === 'C') && state === 'title' && !howto) { audio(); openCard(); return; }
+  if ((e.key === 'c' || e.key === 'C') && (state === 'title' || (state === 'over' && overT > 700)) && !howto) { audio(); openCard(); return; }
   if (e.key === ' ' || e.key === 'Enter') {
     e.preventDefault(); audio();
     if (state === 'play' && paused) { setPaused(false); return; }
