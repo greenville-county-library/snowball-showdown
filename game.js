@@ -1185,7 +1185,7 @@ function draw() {
   else drawOver(ctx);
   if (howto) drawHowto(ctx);
   if (state === 'title') { drawThrowFx(ctx); if (T - titleFadeStart >= 350) drawCoverNameTag(ctx); }
-  showHomeLogo(state === 'title' && !TR && !howto);
+  showHomeLogo((state === 'splash' || state === 'title') && !TR && !howto);
   if (TR) frameHover = null;
   if (frameHover !== lastHover) { if (frameHover) SFX.hover(); lastHover = frameHover; }
   drawSpeaker(ctx);

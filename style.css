@@ -1,7 +1,7 @@
 html,body{margin:0;height:100%;background:#0b1126;overflow:hidden}
 body{display:flex;align-items:center;justify-content:center}
 #stage{position:relative;overflow:hidden}
-/* GCLS logo on the home screen: sized and placed in game pixels (--px = screen px per game px, set by fit() in game.js) */
+/* GCLS logo on the first page and the home screen: sized and placed in game pixels (--px = screen px per game px, set by fit() in game.js) */
 .home-logo{position:absolute;left:calc(3 * var(--px,3px));bottom:calc(2 * var(--px,3px));width:calc(46 * var(--px,3px));
   pointer-events:none;-webkit-user-select:none;user-select:none;opacity:0;transition:opacity .3s}
 .home-logo.show{opacity:1}
