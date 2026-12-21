@@ -1098,7 +1098,7 @@ function drawTopHits(g) {
   const slots = santaHits > 0 ? 2 : 3;
   const top = maxHits > 0 ? TEAM.filter(t => t.hits === maxHits) : [];
   const cards = top.slice(0, slots).map(t => ({ name: t.name, img: t.img, hits: t.hits, tag: 'MOST HIT', col: C.yellow }));
-  if (santaHits > 0) cards.push({ name: 'SANTA', img: SANTA_IMG, hits: santaHits, tag: 'BONUS', col: C.lred });
+  if (santaHits > 0) cards.push({ name: 'SANTA', img: SANTA_IMG, hits: santaHits, tag: 'NAUGHTY', col: C.lred });
   if (!cards.length) { small(g, 'NOBODY GOT SNOWBALLED!', W / 2, 100, C.snow3, 'center'); return; }
   const cw = 60, ch = 72, gap = 10, y = 72;
   const x0 = Math.round((W - (cards.length * cw + (cards.length - 1) * gap)) / 2);
