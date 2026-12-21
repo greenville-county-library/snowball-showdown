@@ -1373,7 +1373,7 @@ function drawSplash(g) {
   drawPlayButton(g, true);
   drawGreeting(g);
 }
-function drawGreeting(g) { small(g, 'MERRY CHRISTMAS FROM YOUR GCLS IT UNIT', W / 2, 170, C.red, 'center'); }
+function drawGreeting(g) { small(g, 'MERRY CHRISTMAS FROM GCLS IT', W / 2, 170, C.red, 'center'); }
 function drawPlayButton(g, interactive) {
   const { x: cx, y: cy, r } = PLAY_BTN;
   disc(g, cx + 2, cy + 3, r + 2, 'rgba(0,0,0,0.45)');
