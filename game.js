@@ -1528,9 +1528,9 @@ function drawMail(g, b, interactive) {
   const box = mailBox(b), hov = interactive && mouse.on && inRect(mouse.x, mouse.y, box);
   if (hov) loadCardImg(); // no hover sound here, unlike the buttons
   const still = reduceMotion.matches;
-  // float gently up and down; the wings beat once per float, up on the rise
+  // float gently up and down while the wings beat steadily, faster than the float
   const x = b.x, y = b.y + (hov ? -2 : still ? 0 : Math.round(Math.sin(T / 600) * 2));
-  const up = !still && Math.cos(T / 600) > 0;
+  const up = !still && Math.floor(T / 200) % 2 === 0;
   if (hov) for (const r of [24, 18, 12]) disc(g, x + MAIL_W / 2, y + MAIL_H / 2, r, 'rgba(255,210,63,0.12)'); // soft glow
   drawWing(g, up ? WING_UP : WING_DOWN, x - 14, y + (up ? -2 : 4), false);
   drawWing(g, up ? WING_UP : WING_DOWN, x + MAIL_W - 2, y + (up ? -2 : 4), true);
