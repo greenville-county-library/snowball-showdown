@@ -1294,8 +1294,9 @@ function buildCover() {
   [[26, 42], [58, 78], [262, 80], [36, 108], [230, 30], [96, 34], [306, 104], [70, 52]].forEach(([x, y], i) => flake(x, y, i % 2 ? '#8fa6d9' : '#ffffff'));
   // garland (static lights)
   for (let x = 0; x < W; x++) { const y = 14 + Math.round(1.5 * Math.sin(x * Math.PI * 2 / 48)); R(g, x, y, 1, 1, C.gar1); R(g, x, y + 1, 1, 1, C.gar2); }
-  // title logo
-  const logo = (str, y) => {
+  // title logo; ballAt swaps that letter for a snowball flying in from the left
+  const logo = (full, y, ballAt = -1) => {
+    const str = ballAt < 0 ? full : full.slice(0, ballAt) + ' ' + full.slice(ballAt + 1);
     const o = bigImg(str, C.red, 20), dk = bigImg(str, '#7a1020', 20), wt = bigImg(str, '#ffffff', 20);
     const x = Math.round(W / 2 - wt.width / 2);
     for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 4; dy++) g.drawImage(dy > 2 ? dk : o, x + dx, y + dy);
@@ -1309,8 +1310,21 @@ function buildCover() {
       R(g, x + i, y + top - 2 - hgt + 2, 1, hgt, C.snow);
       R(g, x + i, y + top - 2 - hgt + 1, 1, 1, C.outline);
     }
+    if (ballAt < 0) return;
+    // the snowball fills the letter's cell, as tall as the letters, with speed lines trailing behind it
+    let top = wt.height, bot = 0;
+    for (let j = 0; j < wt.height; j++) for (let i = 0; i < wt.width; i++) if (d[(j * wt.width + i) * 4 + 3]) { top = Math.min(top, j); bot = Math.max(bot, j); }
+    const adv = (wt.width - 1) / str.length, cellX = x + Math.round(ballAt * adv);
+    const r = Math.floor((bot - top + 1) / 2), cx = cellX + Math.round(adv) - r - 1, cy = y + top + r;
+    for (const [ly, lx, lw] of [[-4, 0, 4], [0, 0, 3], [4, 1, 3]]) R(g, cellX + lx, cy + ly, lw, 1, '#ffffff');
+    disc(g, cx, cy, r, C.outline); disc(g, cx, cy, r - 1, '#ffffff');
+    for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
+      const dd = i * i + j * j, rr = r - 1;
+      if (dd <= rr * rr + rr * 0.8 && i + j > rr * 0.7) R(g, cx + i, cy + j, 1, 1, C.snow3); // shaded lower right
+    }
+    R(g, cx - Math.round(r * 0.5), cy - Math.round(r * 0.55), 2, 1, C.snow2); R(g, cx - Math.round(r * 0.6), cy - Math.round(r * 0.4), 1, 2, C.snow2); // shine
   };
-  logo('SNOWBALL', 25); logo('SHOWDOWN', 50);
+  logo('SNOWBALL', 25, 2); logo('SHOWDOWN', 50);
   // snow bank
   for (let x = 0; x < W; x++) {
     const top = 144 + Math.round(2 * Math.sin(x / 11) + 1.5 * Math.sin(x / 4.3));
