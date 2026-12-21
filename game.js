@@ -1058,12 +1058,11 @@ function drawTitle(g) {
   R(g, b.x + 1, b.y + b.h - 3, b.w - 2, 2, hov ? '#c42536' : '#9e1c2b');
   big(g, 'START', W / 2, b.y + 3, '#ffffff', 16, 'center');
   drawButton(g, BTN_HOWTO_TITLE, 'HOW TO PLAY', C.harbor, '#2fa3e3', C.harborD);
-  drawCardLink(g, f >= 1);
-  g.globalAlpha = 1 - f; drawGreeting(g);
-  g.globalAlpha = 1;
+  drawMail(g, MAIL_HOME, f >= 1);
+  g.globalAlpha = 1; drawGreeting(g);
 }
-const BTN = { x: 62, y: 154, w: 104, h: 13 };
-const BTN_HOME_OVER = { x: 174, y: 154, w: 84, h: 13 };
+const BTN = { x: 62, y: 157, w: 104, h: 13 };
+const BTN_HOME_OVER = { x: 174, y: 157, w: 84, h: 13 };
 const BTN_RESUME = { x: 106, y: 74, w: 108, h: 14 };
 const BTN_HOWTO_PAUSE = { x: 106, y: 93, w: 108, h: 14 };
 const BTN_HOME_PAUSE = { x: 106, y: 112, w: 108, h: 14 };
@@ -1090,7 +1089,8 @@ function drawOver(g) {
   drawTopHits(g);
   drawButton(g, BTN, 'PLAY AGAIN', C.red, '#ff4d5e', '#9e1c2b');
   drawButton(g, BTN_HOME_OVER, 'HOME', C.harbor, '#2fa3e3', C.harborD);
-  drawCardLink(g, true, CARD_LINK_OVER);
+  small(g, 'MERRY CHRISTMAS FROM GCLS IT', W / 2, 173, C.green, 'center');
+  drawMail(g, MAIL_OVER, true);
 }
 // Time's Up: cards for whoever got snowballed the most (ties included) plus Santa if he was hit, 3 cards max
 function drawTopHits(g) {
@@ -1100,7 +1100,7 @@ function drawTopHits(g) {
   const cards = top.slice(0, slots).map(t => ({ name: t.name, img: t.img, hits: t.hits, tag: 'MOST HIT', col: C.yellow }));
   if (santaHits > 0) cards.push({ name: 'SANTA', img: SANTA_IMG, hits: santaHits, tag: 'NAUGHTY', col: C.lred });
   if (!cards.length) { small(g, 'NOBODY GOT SNOWBALLED!', W / 2, 100, C.snow3, 'center'); return; }
-  const cw = 60, ch = 72, gap = 10, y = 72;
+  const cw = 60, ch = 72, gap = 10, y = 75;
   const x0 = Math.round((W - (cards.length * cw + (cards.length - 1) * gap)) / 2);
   cards.forEach((c, i) => {
     const x = x0 + i * (cw + gap), cx = x + cw / 2;
@@ -1120,7 +1120,7 @@ function drawTopHits(g) {
     small(g, c.hits === 1 ? 'HIT' : 'HITS', cx + 2, y + 62, C.snow3);
   });
   const extra = top.length - Math.min(top.length, slots);
-  if (extra > 0) small(g, '+' + extra + ' MORE TIED AT ' + maxHits + (maxHits === 1 ? ' HIT' : ' HITS'), W / 2, 148, C.snow3, 'center');
+  if (extra > 0) small(g, '+' + extra + ' MORE TIED AT ' + maxHits + (maxHits === 1 ? ' HIT' : ' HITS'), W / 2, 151, C.snow3, 'center');
 }
 function drawPlay(g) {
   g.save();
@@ -1483,7 +1483,7 @@ function titleLand(b) {
   }
   if (inRect(x, y, START_BTN)) { SFX.start(); transitionTo(startGame, 1100); }
   else if (inRect(x, y, BTN_HOWTO_TITLE)) openHowto('title');
-  else if (inRect(x, y, CARD_LINK)) openCard();
+  else if (inRect(x, y, mailBox(MAIL_HOME))) openCard();
   else if (!hitHomeLogo(x, y) && !hitCoverTeam(x, y)) hitProp(CP, x, y);
 }
 function drawThrowFx(g) {
@@ -1507,23 +1507,43 @@ function goHome() {
 }
 
 
-/* ---------- christmas card: footer link on the title and game over screens opens a tilting card ---------- */
-const CARD_LABEL = 'OPEN YOUR CHRISTMAS CARD';
-const CARD_LINK = (() => { const w = smallImg(CARD_LABEL, '#fff').width + 13; return { x: Math.round(W / 2 - w / 2) - 2, y: 165, w: w + 4, h: 13 }; })();
-const CARD_LINK_OVER = { ...CARD_LINK, y: 167 }; // game over: just below PLAY AGAIN / HOME
-function drawCardLink(g, interactive, b = CARD_LINK) {
-  const hov = interactive && mouse.on && inRect(mouse.x, mouse.y, b);
-  if (hov) { frameHover = b; loadCardImg(); }
-  const ex = b.x + 2, ey = b.y + 4 + (hov ? 0 : Math.round(Math.sin(T / 320))), col = hov ? C.yellow : C.red;
-  // envelope, 10x7
-  R(g, ex - 1, ey - 1, 12, 9, C.outline);
-  R(g, ex, ey, 10, 7, hov ? '#ffffff' : C.snow);
-  for (let i = 0; i < 5; i++) { R(g, ex + i, ey + i, 1, 1, C.red); R(g, ex + 9 - i, ey + i, 1, 1, C.red); }
-  R(g, ex + 4, ey + 4, 2, 2, hov ? C.yellow : C.red);
-  const tx = ex + 13;
-  small(g, CARD_LABEL, tx, b.y + 5, col);
-  if (hov) R(g, tx, b.y + 11, b.x + b.w - tx - 2, 1, col);
-  else if (Math.floor(T / 140) % 14 === 0) R(g, ex + 10, ey - 2, 1, 1, '#ffffff'); // twinkle
+/* ---------- christmas card: a winged envelope on the left of the title and game over screens opens a tilting card ---------- */
+const MAIL_HOME = { x: 24, y: 84 }, MAIL_OVER = { x: 20, y: 98 }; // top-left of the 24x18 envelope, game px
+const MAIL_W = 24, MAIL_H = 18;
+// wings, 8x6 drawn at 2x, as the left wing (the right one is mirrored); o = outline, w = white, g = shade
+const WING_UP = ['oo......', 'owoo....', '.owwoo..', '.ogwwwoo', '..ogggwo', '...ooooo'];
+const WING_DOWN = [...WING_UP].reverse();
+const mailBox = b => ({ x: b.x - 14, y: b.y - 14, w: MAIL_W + 28, h: MAIL_H + 19 }); // envelope, wings and bubble
+function drawWing(g, map, x, y, flip) {
+  const cols = { o: C.outline, w: '#ffffff', g: C.snow3 };
+  map.forEach((row, j) => { for (let i = 0; i < 8; i++) { const ch = row[flip ? 7 - i : i]; if (ch !== '.') R(g, x + i * 2, y + j * 2, 2, 2, cols[ch]); } });
+}
+function drawMailBubble(g, cx, y, str, col) { // speech bubble with its tail pointing down
+  const w = smallImg(str, col).width + 6, h = 9, x = Math.round(cx - w / 2);
+  R(g, x, y, w, h, C.outline); R(g, x + 1, y + 1, w - 2, h - 2, '#ffffff');
+  R(g, cx - 2, y + h - 1, 5, 2, C.outline); R(g, cx - 1, y + h - 1, 3, 1, '#ffffff'); R(g, cx - 1, y + h + 1, 3, 1, C.outline); R(g, cx, y + h, 1, 1, '#ffffff');
+  small(g, str, x + 3, y + 2, col);
+}
+function drawMail(g, b, interactive) {
+  const box = mailBox(b), hov = interactive && mouse.on && inRect(mouse.x, mouse.y, box);
+  if (hov) loadCardImg(); // no hover sound here, unlike the buttons
+  const still = reduceMotion.matches;
+  // float gently up and down; the wings beat once per float, up on the rise
+  const x = b.x, y = b.y + (hov ? -2 : still ? 0 : Math.round(Math.sin(T / 600) * 2));
+  const up = !still && Math.cos(T / 600) > 0;
+  if (hov) for (const r of [24, 18, 12]) disc(g, x + MAIL_W / 2, y + MAIL_H / 2, r, 'rgba(255,210,63,0.12)'); // soft glow
+  drawWing(g, up ? WING_UP : WING_DOWN, x - 14, y + (up ? -2 : 4), false);
+  drawWing(g, up ? WING_UP : WING_DOWN, x + MAIL_W - 2, y + (up ? -2 : 4), true);
+  if (hov) { // the card peeks out
+    R(g, x + 4, y - 5, 16, 8, C.outline); R(g, x + 5, y - 4, 14, 7, '#ffffff');
+    R(g, x + 5, y - 4, 14, 2, C.red); R(g, x + 11, y - 1, 2, 2, C.green);
+  }
+  // envelope, 2x the footer envelope it replaces
+  const P = (px, py, w, h, col) => R(g, x + 2 + px * 2, y + 2 + py * 2, w * 2, h * 2, col);
+  P(-1, -1, 12, 9, C.outline); P(0, 0, 10, 7, hov ? '#ffffff' : C.snow);
+  for (let i = 0; i < 5; i++) { P(i, i, 1, 1, C.red); P(9 - i, i, 1, 1, C.red); }
+  P(4, 4, 2, 2, hov ? C.yellow : C.red);
+  drawMailBubble(g, x + MAIL_W / 2, y - (hov ? 18 : 13), hov ? 'OPEN ME!' : 'FOR YOU!', hov ? C.red : C.outline);
 }
 
 let cardOpen = false, cardClosing = false;
@@ -1646,7 +1666,7 @@ function press(x, y) {
   if (state === 'over' && overT > 700) {
     if (inRect(x, y, BTN)) { SFX.start(); transitionTo(startGame); }
     else if (inRect(x, y, BTN_HOME_OVER)) transitionTo(goHome);
-    else if (inRect(x, y, CARD_LINK_OVER)) openCard();
+    else if (inRect(x, y, mailBox(MAIL_OVER))) openCard();
   }
 }
 cv.addEventListener('pointerdown', e => { e.preventDefault(); audio(); const p = toGame(e); mouse.x = p.x; mouse.y = p.y; mouse.on = e.pointerType === 'mouse'; press(p.x, p.y); });
