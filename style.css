@@ -65,3 +65,38 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges;cursor:none;touch-a
   .closing .card-fly{animation:card-undim .15s ease-in both}
   .card-close,.card-download,.card-hint{animation:none}
 }
+/* ---------- share window ---------- */
+.share-overlay{position:fixed;inset:0;z-index:10;display:flex;overflow:auto;padding:12px;box-sizing:border-box;background:rgba(5,8,20,.8);
+  -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);font-family:PS2P,monospace;animation:card-dim .2s ease-out both}
+.share-overlay[hidden]{display:none}
+/* the preview shrinks on short screens so the buttons stay in view */
+.share-panel{position:relative;box-sizing:border-box;margin:auto;width:min(100%,560px,max(300px,calc((100vh - 270px) * 1.778 + 46px)));padding:20px;
+  background:#0f1830;border:3px solid #fff;box-shadow:0 0 0 3px #14142a,0 10px 0 3px rgba(0,0,0,.45);color:#fff;text-align:center}
+.share-panel h2{margin:0 44px 18px 0;font-size:clamp(11px,3.2vw,16px);font-weight:400;line-height:32px;text-align:left}
+.share-close{position:absolute;top:14px;right:14px;width:40px;height:40px;padding:0 0 0 2px;border:3px solid #14142a;border-radius:0;
+  background:#d62839;color:#fff;font:16px/1 PS2P,monospace;cursor:pointer;box-shadow:0 4px 0 #9e1c2b}
+.share-close:hover{background:#ff4d5e}
+.share-preview{display:block;width:100%;aspect-ratio:16/9;box-sizing:border-box;border:2px solid #34416a;image-rendering:pixelated}
+.share-message{margin:14px 0 0;color:#d3def2;font:14px/1.45 system-ui,"Segoe UI",sans-serif;text-align:center;text-wrap:balance;
+  overflow-wrap:anywhere;cursor:default;-webkit-user-select:text;user-select:text}
+.share-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0}
+.share-option{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:62px;box-sizing:border-box;padding:8px 2px;
+  border:3px solid #14142a;border-radius:0;color:#fff;font:clamp(8px,2.4vw,12px)/1 PS2P,monospace;text-decoration:none;cursor:pointer}
+.share-green{background:#1b7a43;box-shadow:0 4px 0 #14602f}.share-green:hover{background:#218c4e}
+.share-blue{background:#0b74b0;box-shadow:0 4px 0 #085a89}.share-blue:hover{background:#0d84c7}
+.share-option:active,.share-close:active{transform:translateY(2px)}
+.share-option:focus-visible,.share-close:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+.share-status{margin:0;min-height:15px;color:#d3def2;font-size:9px;line-height:15px}
+.share-copy{position:fixed;top:0;left:0;opacity:0}
+/* phones held sideways: preview on the left, buttons stacked on the right */
+@media (max-height:480px) and (min-width:560px){
+  .share-panel{display:grid;grid-template-columns:minmax(0,1fr) 150px;column-gap:16px;width:min(100%,640px);padding:8px 16px}
+  .share-panel h2{grid-column:1/-1;margin-bottom:14px}
+  .share-close{top:8px}
+  .share-preview{align-self:start;justify-self:center;width:min(100%,calc((100vh - 190px) * 1.778))}
+  .share-message{grid-area:3/1/auto/-1;margin-top:10px;font-size:13px;line-height:1.35}
+  .share-options{grid-area:2/2;grid-template-columns:minmax(0,1fr);margin:0;align-content:start}
+  .share-option{flex-direction:row;min-height:48px}
+  .share-status{grid-column:1/-1;margin-top:8px;min-height:15px}
+}
+@media (prefers-reduced-motion:reduce){.share-overlay{animation:none}}

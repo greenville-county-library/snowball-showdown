@@ -1061,8 +1061,9 @@ function drawTitle(g) {
   drawMail(g, MAIL_HOME, f >= 1);
   g.globalAlpha = 1; drawGreeting(g);
 }
-const BTN = { x: 62, y: 157, w: 104, h: 13 };
-const BTN_HOME_OVER = { x: 174, y: 157, w: 84, h: 13 };
+const BTN = { x: 50, y: 157, w: 90, h: 13 };
+const BTN_SHARE = { x: 146, y: 157, w: 68, h: 13 };
+const BTN_HOME_OVER = { x: 220, y: 157, w: 50, h: 13 };
 const BTN_RESUME = { x: 106, y: 74, w: 108, h: 14 };
 const BTN_HOWTO_PAUSE = { x: 106, y: 93, w: 108, h: 14 };
 const BTN_HOME_PAUSE = { x: 106, y: 112, w: 108, h: 14 };
@@ -1079,15 +1080,25 @@ function drawButton(g, b, label, base, light, dark) {
   R(g, b.x + 1, b.y + b.h - 2, b.w - 2, 1, dark);
   big(g, label, b.x + b.w / 2, b.y + Math.floor((b.h - 8) / 2), '#ffffff', 8, 'center');
 }
+// share icon, 9x9: an arrow rising out of a tray
+const SHARE_ICON = ['....#....', '...###...', '..#####..', '....#....', '....#....', '#...#...#', '#...#...#', '#.......#', '#########'];
+function drawShareButton(g) {
+  const b = BTN_SHARE;
+  drawButton(g, b, '', '#1f8a4c', '#2aa35c', '#14602f');
+  const x = Math.round(b.x + (b.w - bigImg('SHARE', '#ffffff', 8).width - 12) / 2), y = b.y + 2;
+  SHARE_ICON.forEach((row, j) => { for (let i = 0; i < 9; i++) if (row[i] === '#') R(g, x + i, y + j, 1, 1, '#ffffff'); });
+  big(g, 'SHARE', x + 13, y, '#ffffff');
+}
+const accuracy = () => throws ? Math.round(hits / throws * 100) : 0;
 function drawOver(g) {
   drawScene(g); dim(g, 0.88); drawGarland(g); drawFlakes(g);
   big(g, "TIME'S UP!", W / 2, 21, '#ffffff', 16, 'center', C.red);
   big(g, 'SCORE ' + score.toLocaleString('en-US'), W / 2, 41, C.yellow, 8, 'center');
   small(g, newBest ? 'NEW BEST SCORE!' : 'BEST ' + best.toLocaleString('en-US'), W / 2, 51, newBest && Math.floor(T / 300) % 2 ? '#ffffff' : C.green, 'center');
-  const acc = throws ? Math.round(hits / throws * 100) : 0;
-  small(g, 'ACCURACY ' + acc + '%   BUGS SQUASHED ' + bugs, W / 2, 58, C.snow3, 'center');
+  small(g, 'ACCURACY ' + accuracy() + '%   BUGS SQUASHED ' + bugs, W / 2, 58, C.snow3, 'center');
   drawTopHits(g);
   drawButton(g, BTN, 'PLAY AGAIN', C.red, '#ff4d5e', '#9e1c2b');
+  drawShareButton(g);
   drawButton(g, BTN_HOME_OVER, 'HOME', C.harbor, '#2fa3e3', C.harborD);
   small(g, 'MERRY CHRISTMAS FROM GCLS IT', W / 2, 173, C.green, 'center');
   drawMail(g, MAIL_OVER, true);
@@ -1651,6 +1662,78 @@ function sparkleTrail() {
   requestAnimationFrame(step);
 }
 
+/* ---------- share: turns the results into a picture and offers it as a download, with a message to copy ---------- */
+const GAME_URL = 'https://greenville-county-library.github.io/snowball-showdown/'; // must match og:url in index.html
+let shareOpen = false, shareUrl = '';
+const shareEl = document.getElementById('share');
+const shareImg = shareEl.querySelector('.share-preview');
+const shareStatus = shareEl.querySelector('.share-status');
+const shareCloseBtn = shareEl.querySelector('.share-close');
+const shareSaveBtn = document.getElementById('share-download');
+const shareMessage = shareEl.querySelector('.share-message'); // shows exactly what Copy Text copies
+
+function drawShareCard(g) {
+  drawScene(g); dim(g, 0.88); drawGarland(g); drawFlakes(g);
+  big(g, 'SNOWBALL SHOWDOWN', W / 2, 21, '#ffffff', 16, 'center', C.red);
+  big(g, 'SCORE ' + score.toLocaleString('en-US'), W / 2, 43, C.yellow, 8, 'center');
+  small(g, 'ACCURACY ' + accuracy() + '%   BUGS SQUASHED ' + bugs, W / 2, 56, C.snow3, 'center');
+  drawTopHits(g);
+  big(g, 'CAN YOU BEAT IT?', W / 2, 159, '#ffffff', 8, 'center');
+  small(g, 'MERRY CHRISTMAS FROM GCLS IT', W / 2, 171, C.green, 'center');
+}
+function openShare() {
+  if (shareOpen || cardOpen || TR) return;
+  shareOpen = true; mouse.on = false;
+  const [small1x, g] = mk(W, H), [card, cg] = mk(W * 4, H * 4);
+  drawShareCard(g);
+  cg.drawImage(small1x, 0, 0, W * 4, H * 4);
+  shareImg.src = card.toDataURL('image/png');
+  shareImg.alt = 'Your score card: ' + shareText();
+  // made straight from the preview rather than with toBlob(), so Download works the moment the window opens
+  const blob = new Blob([Uint8Array.from(atob(shareImg.src.split(',')[1]), ch => ch.charCodeAt(0))], { type: 'image/png' });
+  if (shareUrl) URL.revokeObjectURL(shareUrl);
+  shareUrl = URL.createObjectURL(blob);
+  shareSaveBtn.href = shareUrl;
+  shareSaveBtn.download = 'snowball-showdown-' + score + '.png';
+  shareMessage.textContent = shareText() + ' ' + GAME_URL;
+  shareStatus.textContent = '';
+  shareEl.hidden = false;
+  SFX.go();
+  shareCloseBtn.focus({ preventScroll: true });
+}
+function closeShare() {
+  if (!shareOpen) return;
+  shareOpen = false; shareEl.hidden = true;
+  SFX.cardClose();
+}
+const shareText = () => 'I scored ' + score.toLocaleString('en-US') + ' in Snowball Showdown with ' + accuracy() + '% accuracy and ' +
+  bugs + (bugs === 1 ? ' bug' : ' bugs') + ' squashed. Can you beat it?';
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* blocked, or not on HTTPS: use the older way */ }
+  const ta = document.createElement('textarea'), focused = document.activeElement;
+  ta.value = text; ta.readOnly = true; ta.className = 'share-copy';
+  shareEl.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { /* reported below */ }
+  ta.remove(); focused.focus({ preventScroll: true });
+  return ok;
+}
+document.getElementById('share-text').addEventListener('click', async () => {
+  const ok = await copyText(shareMessage.textContent);
+  shareStatus.textContent = ok ? 'MESSAGE COPIED! PASTE IT ANYWHERE' : "COULDN'T COPY. SELECT THE MESSAGE INSTEAD";
+});
+shareSaveBtn.addEventListener('click', () => { shareStatus.textContent = 'SCORE CARD DOWNLOADED!'; });
+shareCloseBtn.addEventListener('click', closeShare);
+shareEl.addEventListener('click', e => { if (e.target === shareEl) closeShare(); });
+// keep Tab focus inside the open window
+shareEl.addEventListener('keydown', e => {
+  if (e.key !== 'Tab') return;
+  e.preventDefault();
+  const stops = [shareCloseBtn, ...shareEl.querySelectorAll('.share-option')], n = stops.length;
+  const i = stops.indexOf(document.activeElement);
+  stops[i < 0 ? 0 : (i + (e.shiftKey ? n - 1 : 1)) % n].focus();
+});
+
 /* ---------- input ---------- */
 function toGame(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
 function press(x, y) {
@@ -1679,6 +1762,7 @@ function press(x, y) {
   }
   if (state === 'over' && overT > 700) {
     if (inRect(x, y, BTN)) { SFX.start(); transitionTo(startGame); }
+    else if (inRect(x, y, BTN_SHARE)) openShare();
     else if (inRect(x, y, BTN_HOME_OVER)) transitionTo(goHome);
     else if (inRect(x, y, mailBox(MAIL_OVER))) openCard();
   }
@@ -1689,6 +1773,7 @@ cv.addEventListener('pointerleave', () => { mouse.on = false; });
 cv.addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keydown', e => {
   if (cardOpen) { if (e.key === 'Escape') { e.preventDefault(); closeCard(); } return; }
+  if (shareOpen) { if (e.key === 'Escape') { e.preventDefault(); closeShare(); } return; }
   if (e.key === 'm' || e.key === 'M') { toggleMute(); return; }
   if (TR) return;
   if (howto) {
@@ -1703,6 +1788,7 @@ addEventListener('keydown', e => {
     if (state === 'over' && overT > 700 && e.key === 'Escape') { transitionTo(goHome); return; }
   }
   if ((e.key === 'c' || e.key === 'C') && (state === 'title' || (state === 'over' && overT > 700)) && !howto) { audio(); openCard(); return; }
+  if ((e.key === 's' || e.key === 'S') && !e.ctrlKey && !e.metaKey && state === 'over' && overT > 700) { audio(); openShare(); return; }
   if (e.key === ' ' || e.key === 'Enter') {
     e.preventDefault(); audio();
     if (state === 'play' && paused) { setPaused(false); return; }
@@ -1717,9 +1803,9 @@ let last = performance.now(), canvasFrozen = false;
 function frame(now) {
   const dt = Math.min(50, now - last); last = now;
   if (!document.hidden && state !== 'loading') update(dt);
-  // the card's blurred backdrop is recomputed whenever the canvas changes, so hold the canvas still while the card is up
+  // the overlays' blurred backdrop is recomputed whenever the canvas changes, so hold the canvas still while one is up
   if (!canvasFrozen) draw();
-  canvasFrozen = cardOpen && !cardClosing;
+  canvasFrozen = shareOpen || (cardOpen && !cardClosing);
   requestAnimationFrame(frame);
 }
 async function boot() {
